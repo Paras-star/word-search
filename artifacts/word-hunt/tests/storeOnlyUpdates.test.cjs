@@ -95,7 +95,7 @@ test('ready Android startup renders every game route directly under existing pro
     if (provider !== 'Stack') node = node.props.children;
   }
   assert.deepEqual(node.props.children.map(screen => screen.props.name), [
-    'index', 'categories', 'mode', 'game', 'daily', 'reward',
+    'index', 'categories', 'mode', 'game', 'endless', 'daily', 'reward',
     'treasure-chest', 'collection', 'results',
   ]);
   assert.equal(node.props.children.find(screen => screen.props.name === 'treasure-chest').props.options.gestureEnabled, false);

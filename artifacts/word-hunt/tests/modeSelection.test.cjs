@@ -45,6 +45,10 @@ function harness({ categoryId = 'animals', completedLevels = catalog.CATEGORIES.
     '@/data/categories': catalog,
     '@/game/progression': progression,
     '@/context/GameProvider': { useGame: () => ({ completedLevels, hydrated, onboardingStep }) },
+    '@/hooks/useColors': { useColors: () => ({
+      background: '#FFF9EF', foreground: '#153D48', mutedForeground: '#59686B',
+      card: '#FFFEFA', primary: '#175C6C', buttonBorder: '#A9C4C3',
+    }) },
     '@/services/animalBackgroundPreparation': {
       prepareAnimalBackground: () => { preparations++; return Promise.resolve({}); },
     },
@@ -55,12 +59,11 @@ function harness({ categoryId = 'animals', completedLevels = catalog.CATEGORIES.
   return { tree, routes, sounds, preparations };
 }
 
-test('shared Mode Selection renders only the three supplied images and two accessible interactive buttons', () => {
+test('category Mode Selection keeps both supplied modes and adds an accessible Endless Hunt option', () => {
   const { tree } = harness();
   const nodes = all(tree);
   assert.equal(nodes.filter(n => n.type === 'Image').length, 3);
-  assert.equal(nodes.filter(n => n.type === 'Pressable').length, 2);
-  assert.ok(nodes.every(n => ['View', 'Image', 'Pressable'].includes(n.type)));
+  assert.equal(nodes.filter(n => n.type === 'Pressable').length, 3);
   assert.ok(nodes.every(n => !Object.values(n.props).some(v => typeof v === 'string' && /PLAY CLASSIC|Pick your pace|Every hunt/.test(v))));
   const bg = find(tree, 'mode-selection-background');
   assert.equal(bg.props.pointerEvents, 'none');
@@ -74,6 +77,10 @@ test('shared Mode Selection renders only the three supplied images and two acces
     assert.equal(button.props.children.props.contentPosition, 'center');
     assert.deepEqual(button.props.children.props.style, { width: '100%', height: '100%' });
   }
+  const endless = find(tree, 'endless-mode-button');
+  assert.equal(endless.props.accessibilityRole, 'button');
+  assert.equal(endless.props.accessibilityLabel, 'Play Endless Hunt');
+  assert.equal(typeof endless.props.onPress, 'function');
 });
 
 test('every normal category and a future category preserve route, mode, timestamp seed and one tap sound', () => {
@@ -90,10 +97,29 @@ test('every normal category and a future category preserve route, mode, timestam
         assert.deepEqual(h.sounds, ['tap']);
         assert.equal(h.preparations, 1);
       }
+      const endless = harness({ categoryId: category.id });
+      find(endless.tree, 'endless-mode-button').props.onPress();
+      assert.deepEqual(endless.routes, ['/endless']);
+      assert.deepEqual(endless.sounds, ['tap']);
+      assert.equal(endless.preparations, 1);
     }
   } finally {
     catalog.CATEGORIES.pop();
   }
+});
+
+test('category-free Mode Selection opens Endless Hunt directly or returns to category selection', () => {
+  const h = harness({ categoryId: null });
+  assert.equal(find(h.tree, 'mode-selection').props.testID, 'mode-selection');
+  assert.equal(find(h.tree, 'endless-mode-button').props.accessibilityLabel, 'Play Endless Hunt');
+  find(h.tree, 'endless-mode-button').props.onPress();
+  assert.deepEqual(h.routes, ['/endless']);
+  assert.deepEqual(h.sounds, ['tap']);
+
+  const categories = harness({ categoryId: null });
+  find(categories.tree, 'choose-category-button').props.onPress();
+  assert.deepEqual(categories.routes, ['/categories']);
+  assert.deepEqual(categories.sounds, ['tap']);
 });
 
 test('hydration, all six onboarding redirects and locked/unknown category guards remain intact', () => {
@@ -127,9 +153,11 @@ test('both requested sizes and shorter devices keep centered, equal-width button
       assert.equal(classic.aspectRatio, 786 / 273);
       assert.equal(time.aspectRatio, 788 / 309);
       assert.ok(classic.width <= width - 40);
-      const pairHeight = classic.width / classic.aspectRatio + time.width / time.aspectRatio + style.gap;
-      assert.ok(pairHeight <= height - style.paddingTop - style.paddingBottom - 31,
-        `${width} × ${height}, ${os}: both buttons retain vertical clearance`);
+      const endless = Object.assign({}, ...find(tree, 'endless-mode-button').props.style({ pressed: false }));
+      const totalHeight = classic.width / classic.aspectRatio + time.width / time.aspectRatio
+        + endless.height + style.gap * 2;
+      assert.ok(totalHeight <= height - style.paddingTop - style.paddingBottom,
+        `${width} × ${height}, ${os}: all mode choices fit inside safe bounds`);
     }
   }
 });

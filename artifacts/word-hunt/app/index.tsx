@@ -111,6 +111,15 @@ export default function HomeScreen() {
       <Pressable onPress={() => { playSound('tap'); router.push('/collection'); }} accessibilityRole="button" accessibilityLabel="COLLECTION" testID="collection-button" style={({ pressed }) => [styles.imageButton, { opacity: pressed ? 0.75 : 1 }]}>
         <Image source={require('../assets/images/home/collection-button.png')} style={{ width: buttonWidth, height: buttonHeight }} resizeMode="contain" />
       </Pressable>
+      {onboardingStep >= 6 && <Pressable
+        onPress={() => { playSound('tap'); router.push('/endless'); }}
+        accessibilityRole="button"
+        accessibilityLabel="ENDLESS HUNT"
+        testID="endless-home-button"
+        style={({ pressed }) => [styles.endlessHomeButton, { width: buttonWidth, opacity: pressed ? 0.8 : 1 }]}
+      >
+        <Text style={styles.endlessHomeText}>ENDLESS HUNT</Text>
+      </Pressable>}
       {privacyOptionsAvailable && <Pressable
         accessibilityRole="button"
         accessibilityLabel="Privacy choices"
@@ -190,6 +199,8 @@ const styles = StyleSheet.create({
   spacer: { flex: 1 },
   actions: { gap: 12 },
   imageButton: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  endlessHomeButton: { alignSelf: 'center', minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: homeColors.tealBorder, borderRadius: 14, backgroundColor: homeColors.tile },
+  endlessHomeText: { color: homeColors.teal, fontFamily: 'Inter_700Bold', fontSize: 13, letterSpacing: 0.6 },
   privacyButton: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   privacyText: { color: homeColors.softInk, fontFamily: 'Inter_600SemiBold', fontSize: 12 },
 });

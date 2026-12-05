@@ -35,7 +35,7 @@ test('homepage removes website information and keeps the existing settings and g
   const source = fs.readFileSync(path.join(root, 'app/index.tsx'), 'utf8');
   assert.doesNotMatch(source, /WebsiteInfo|Support contact|mailto:|Privacy Policy|Terms of Service|wordhuntmysterydumpling@gmail\.com/);
   assert.equal((source.match(/testID="settings-button"/g) || []).length, 1);
-  for (const id of ['play-button', 'collection-button', 'treasure-chest-button', 'home-rewarded-coins-button', 'daily-calendar-button', 'privacy-options-button']) {
+  for (const id of ['play-button', 'collection-button', 'endless-home-button', 'treasure-chest-button', 'home-rewarded-coins-button', 'daily-calendar-button', 'privacy-options-button']) {
     assert.ok(source.includes(`testID="${id}"`), `${id} remains`);
   }
   assert.ok(source.includes('<CoinPill coins={coins} />'));

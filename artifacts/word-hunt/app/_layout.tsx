@@ -36,6 +36,7 @@ function RootLayoutNav() {
       <Stack.Screen name="categories" />
       <Stack.Screen name="mode" />
       <Stack.Screen name="game" />
+      <Stack.Screen name="endless" />
       <Stack.Screen name="daily" />
       <Stack.Screen name="reward" />
       <Stack.Screen name="treasure-chest" options={{ gestureEnabled: false }} />
