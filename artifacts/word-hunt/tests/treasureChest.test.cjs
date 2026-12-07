@@ -339,6 +339,15 @@ test('closed/open chest assets and immutable original uploads are correctly refe
 
 // Golden preservation checks for the user's explicitly protected surfaces.
 // Update deliberately only when the user authorizes changes to that surface.
+const approvedEndlessGameplayAdditions = new Set([
+  'game/endlessDictionary.ts',
+  'game/endlessDictionaryIndex.ts',
+  'game/endlessInitialBoard.ts',
+  'game/endlessReplacementGenerator.ts',
+  'game/endlessSession.ts',
+  'game/endlessShuffle.ts',
+  'game/endlessWordFinder.ts',
+]);
 const protectedGroups = {
   sounds: [['assets/sounds'], '3058dc05d908de8cf76afbbee5614ec973b8faaf1f80cd0c5e93006a3323b0e6'],
   dumplings: [['assets/images/dumplings', 'data/dumplings.ts'], '3929ecc5225a9d7d0d4bfdffcedda08517997aa5c0c4e5423c5e77facef7a30f'],
@@ -355,8 +364,9 @@ const protectedGroups = {
   // freezes the original input, timer, completion, hint, and generation logic.
   gameplay: [['game', 'app/game.tsx'], '5140ed6209e0caf3e0ea16b253f7a38ab45db126973ca1ea157cde56292322a6'],
   // Retains the authorized Continue-only interstitial transition/cancellation API.
-  // Normalize only the approved Android versionCode change from 7 to 8 below;
-  // the ad-service files remain unchanged. Behavioral safeguards are covered in ads.test.cjs.
+  // Normalize the approved versionCode and exact Endless placement additions below;
+  // all other ad-service and configuration bytes remain hash-protected.
+  // Behavioral safeguards are covered in ads.test.cjs.
   adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts', 'app.json'], '5c1a9e877357d40723d78301ffa767db08a1493e8136a31d7f87efdddb012a4c'],
   // Authorized Information & Support addition to the existing settings modal.
   // Audio services, persistence, hook, and volume slider remain unchanged.
@@ -370,7 +380,14 @@ function walk(relative) {
 for (const [name, [paths, expected]] of Object.entries(protectedGroups)) {
   test(`protected ${name} remains byte-for-byte unchanged`, () => {
     const hash = require('node:crypto').createHash('sha256');
-    for (const relative of paths.flatMap(walk).sort()) {
+    const files = paths.flatMap(walk).sort();
+    if (name === 'gameplay') {
+      for (const relative of approvedEndlessGameplayAdditions) {
+        assert.ok(files.includes(relative), `approved Endless file must exist: ${relative}`);
+      }
+    }
+    for (const relative of files.filter(file =>
+      name !== 'gameplay' || !approvedEndlessGameplayAdditions.has(file))) {
       let bytes = fs.readFileSync(path.join(root, relative));
       if (relative === 'data/dumplings.ts') {
         // Authorized ten-item expansion only. The original 30 definitions,
@@ -379,8 +396,15 @@ for (const [name, [paths, expected]] of Object.entries(protectedGroups)) {
         bytes = Buffer.from(bytes.toString().replace(/  \/\/ BEGIN collection expansion[^\n]*\n[\s\S]*?  \/\/ END collection expansion\n/, ''));
       }
       if (relative === 'app.json') {
-        assert.equal(JSON.parse(bytes.toString()).expo.android.versionCode, 8);
-        bytes = Buffer.from(bytes.toString().replace('"versionCode": 8', '"versionCode": 7'));
+        assert.equal(JSON.parse(bytes.toString()).expo.android.versionCode, 9);
+        bytes = Buffer.from(bytes.toString().replace('"versionCode": 9', '"versionCode": 7'));
+      }
+      if (relative === 'services/ads.ts' || relative === 'services/ads.native.ts') {
+        const source = bytes.toString();
+        const approvedPlacements = " | 'endless-hints' | 'endless-shuffle'";
+        assert.equal(source.split(approvedPlacements).length - 1, 1,
+          `${relative} must contain only the exact approved Endless placement extension`);
+        bytes = Buffer.from(source.replace(approvedPlacements, ''));
       }
       if (relative === 'app/game.tsx') {
         // Only these exact visual additions are authorized for Phase 2.
