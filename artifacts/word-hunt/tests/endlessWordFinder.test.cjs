@@ -1,32 +1,11 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(
-  path.join(root, 'game/endlessWordFinder.ts'),
-  'utf8',
-);
-
-const compiled = ts.transpileModule(source, {
-  compilerOptions: {
-    target: ts.ScriptTarget.ES2020,
-    module: ts.ModuleKind.CommonJS,
-  },
-}).outputText;
-
-const finderModule = { exports: {} };
-
-new Function(
-  'exports',
-  'module',
-  compiled,
-)(finderModule.exports, finderModule);
-
-const { findEndlessWords } = finderModule.exports;
+const loadModule = require('./loadTsModule.cjs')(root);
+const { findEndlessWords } = loadModule('game/endlessWordFinder.ts');
 
 const dictionary = new Set([
   'CAT',
@@ -84,6 +63,45 @@ test('finds words in reverse direction only once', () => {
     ).length,
     1,
   );
+});
+
+test('finds exact reverse-word spellings in all eight directions', () => {
+  const directions = [
+    { start: { row: 0, col: 0 }, step: { row: 0, col: 1 } },
+    { start: { row: 0, col: 0 }, step: { row: 1, col: 0 } },
+    { start: { row: 0, col: 0 }, step: { row: 1, col: 1 } },
+    { start: { row: 0, col: 3 }, step: { row: 1, col: -1 } },
+  ];
+
+  for (const { start, step } of directions) {
+    const grid = Array.from({ length: 4 }, () => Array(4).fill('X'));
+    const stopCells = [...'STOP'].map((letter, index) => {
+      const cell = {
+        row: start.row + step.row * index,
+        col: start.col + step.col * index,
+      };
+      grid[cell.row][cell.col] = letter;
+      return cell;
+    });
+
+    const result = wordsIn(grid, new Set(['STOP', 'POTS']));
+    const stop = result.find(item =>
+      item.word === 'STOP' &&
+      item.cells.every((cell, index) =>
+        cell.row === stopCells[index].row && cell.col === stopCells[index].col
+      )
+    );
+    const potsCells = [...stopCells].reverse();
+    const pots = result.find(item =>
+      item.word === 'POTS' &&
+      item.cells.every((cell, index) =>
+        cell.row === potsCells[index].row && cell.col === potsCells[index].col
+      )
+    );
+
+    assert.ok(stop, 'forward spelling should retain its exact cell sequence');
+    assert.ok(pots, 'reverse spelling should retain its exact cell sequence');
+  }
 });
 
 test('rejects words absent from the dictionary', () => {

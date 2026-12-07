@@ -1,37 +1,15 @@
 
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 const { performance } = require('node:perf_hooks');
 
 const ROOT = path.resolve(__dirname, '..');
+const loadModule = require('./loadTsModule.cjs')(ROOT);
 
 const GRID_SIZE = 8;
 const SESSION_COUNT = 100;
 const TURNS_PER_SESSION = 50;
 const RECENT_WORD_WINDOW = 20;
 const SEED = 20261205;
-
-function loadModule(relativePath) {
-  const source = fs.readFileSync(path.join(ROOT, relativePath), 'utf8');
-
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-
-  const module = { exports: {} };
-
-  new Function('require', 'module', 'exports', compiled)(
-    require,
-    module,
-    module.exports,
-  );
-
-  return module.exports;
-}
 
 const { DAILY_WORDS } = loadModule('data/dailyWords.ts');
 const { findEndlessWords } = loadModule('game/endlessWordFinder.ts');

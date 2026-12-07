@@ -1,31 +1,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const ts = require('typescript');
 
 const root = path.resolve(__dirname, '..');
-const source = fs.readFileSync(
-  path.join(root, 'game/endlessReplacementGenerator.ts'),
-  'utf8',
-);
-
-const compiled = ts.transpileModule(source, {
-  compilerOptions: {
-    target: ts.ScriptTarget.ES2020,
-    module: ts.ModuleKind.CommonJS,
-  },
-}).outputText;
-
-const generatorModule = { exports: {} };
-
-new Function('exports', 'module', compiled)(
-  generatorModule.exports,
-  generatorModule,
-);
-
-const { generateEndlessReplacement } = generatorModule.exports;
+const loadModule = require('./loadTsModule.cjs')(root);
+const { generateEndlessReplacement } =
+  loadModule('game/endlessReplacementGenerator.ts');
 
 const dictionary = new Set(['CAT', 'DOG', 'SUN', 'STAR']);
 

@@ -169,6 +169,49 @@ test('accepts forward and reverse selections in the dictionary', async () => {
   }
 });
 
+test('accepts the exact selected spelling when both reverse words are valid', async () => {
+  const dictionary = new Set(['STOP', 'POTS']);
+  const grid = gridWith('STOP');
+  const stopCells = [
+    { row: 0, col: 0 },
+    { row: 0, col: 1 },
+    { row: 0, col: 2 },
+    { row: 0, col: 3 },
+  ];
+  const potsCells = [...stopCells].reverse();
+
+  const session = new EndlessSession(grid, 0);
+  const stopResult = await session.submitSelection(
+    stopCells,
+    dictionary,
+    async board => unchangedReplacement(board),
+  );
+  assert.equal(stopResult.status, 'accepted');
+  assert.equal(stopResult.word, 'STOP');
+
+  const potsResult = await session.submitSelection(
+    potsCells,
+    dictionary,
+    async board => unchangedReplacement(board),
+  );
+  assert.equal(potsResult.status, 'accepted');
+  assert.equal(potsResult.word, 'POTS');
+
+  const duplicate = await session.submitSelection(
+    potsCells,
+    dictionary,
+    async board => unchangedReplacement(board),
+  );
+  assert.deepEqual(duplicate, { status: 'duplicate' });
+
+  const duplicateStop = await session.submitSelection(
+    stopCells,
+    dictionary,
+    async board => unchangedReplacement(board),
+  );
+  assert.deepEqual(duplicateStop, { status: 'duplicate' });
+});
+
 test('rejects invalid and non-straight selections', async () => {
   const dictionary = new Set(['CAT']);
   const session = new EndlessSession(gridWith('DOG'), 0);

@@ -1,3 +1,5 @@
+import { getEndlessDictionaryIndex } from "./endlessDictionaryIndex";
+
 export type EndlessCell = {
   row: number;
   col: number;
@@ -31,6 +33,7 @@ export function findEndlessWords(
     throw new Error("Endless Hunt grid must be rectangular.");
   }
 
+  const dictionaryIndex = getEndlessDictionaryIndex(dictionary);
   const foundWords: FoundEndlessWord[] = [];
 
   for (let row = 0; row < rows; row++) {
@@ -58,12 +61,17 @@ export function findEndlessWords(
           if (letters.length >= minLength) {
             const reversed = letters.split("").reverse().join("");
 
-            if (dictionary.has(letters)) {
+            if (dictionaryIndex.wordsSet.has(letters)) {
               foundWords.push({
                 word: letters,
                 cells: [...cells],
               });
-            } else if (dictionary.has(reversed)) {
+            }
+
+            if (
+              reversed !== letters &&
+              dictionaryIndex.wordsSet.has(reversed)
+            ) {
               foundWords.push({
                 word: reversed,
                 cells: [...cells].reverse(),

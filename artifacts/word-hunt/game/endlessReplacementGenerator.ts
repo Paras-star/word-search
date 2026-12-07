@@ -1,3 +1,8 @@
+import {
+  getEndlessDictionaryIndex,
+  type EndlessLetterConstraint,
+} from "./endlessDictionaryIndex";
+
 export type EndlessReplacementCell = {
   row: number;
   col: number;
@@ -80,24 +85,6 @@ function validateGrid(grid: string[][]): void {
   }
 }
 
-function normaliseDictionary(
-  dictionary: ReadonlySet<string>,
-  maxWordLength: number,
-): string[] {
-  return [
-    ...new Set(
-      [...dictionary]
-        .map((word) => word.trim().toUpperCase())
-        .filter(
-          (word) =>
-            word.length >= 3 &&
-            word.length <= maxWordLength &&
-            /^[A-Z]+$/.test(word),
-        ),
-    ),
-  ];
-}
-
 function findAvailableWords(
   grid: string[][],
   dictionary: ReadonlySet<string>,
@@ -127,7 +114,7 @@ function findAvailableWords(
 
           const reversed = letters.split("").reverse().join("");
 
-          if (dictionary.has(reversed)) {
+          if (reversed !== letters && dictionary.has(reversed)) {
             found.add(reversed);
           }
 
@@ -169,79 +156,143 @@ function evaluateBoard(
 function findCandidates(
   grid: string[][],
   cleared: ReadonlySet<string>,
-  words: string[],
+  dictionaryIndex: ReturnType<typeof getEndlessDictionaryIndex>,
+  maxWordLength: number,
+  recentWords: ReadonlySet<string>,
 ): Candidate[] {
   const rows = grid.length;
   const cols = grid[0].length;
   const candidates: Candidate[] = [];
+  const nonRecentCandidates: Candidate[] = [];
   const seen = new Set<string>();
+  const candidateLimit = 128;
+  const slots: Array<{
+    cells: EndlessReplacementCell[];
+    constraints: EndlessLetterConstraint[];
+    survivingLetters: number;
+    length: number;
+  }> = [];
 
-  for (const word of words) {
-    const reversed = word.split("").reverse().join("");
-    const orientations = word === reversed ? [word] : [word, reversed];
+  for (let length = 3; length <= maxWordLength; length += 1) {
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        for (const direction of DIRECTIONS) {
+          const cells: EndlessReplacementCell[] = [];
+          const constraints: EndlessLetterConstraint[] = [];
+          let clearedLetters = 0;
+          let valid = true;
 
-    for (const letters of orientations) {
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-          for (const direction of DIRECTIONS) {
-            const cells: EndlessReplacementCell[] = [];
-            let survivingLetters = 0;
-            let clearedLetters = 0;
-            let valid = true;
+          for (let index = 0; index < length; index += 1) {
+            const cellRow = row + direction.row * index;
+            const cellCol = col + direction.col * index;
 
-            for (let i = 0; i < letters.length; i++) {
-              const cellRow = row + direction.row * i;
-              const cellCol = col + direction.col * i;
-
-              if (
-                cellRow < 0 ||
-                cellRow >= rows ||
-                cellCol < 0 ||
-                cellCol >= cols
-              ) {
-                valid = false;
-                break;
-              }
-
-              const key = `${cellRow},${cellCol}`;
-              const isCleared = cleared.has(key);
-
-              if (isCleared) {
-                clearedLetters++;
-              } else {
-                if (grid[cellRow][cellCol] !== letters[i]) {
-                  valid = false;
-                  break;
-                }
-
-                survivingLetters++;
-              }
-
-              cells.push({ row: cellRow, col: cellCol });
+            if (
+              cellRow < 0 ||
+              cellRow >= rows ||
+              cellCol < 0 ||
+              cellCol >= cols
+            ) {
+              valid = false;
+              break;
             }
 
-            if (!valid || clearedLetters === 0) continue;
+            const cell = { row: cellRow, col: cellCol };
+            cells.push(cell);
+            const key = `${cellRow},${cellCol}`;
 
-            const key =
-              `${word}:` +
-              cells.map((cell) => `${cell.row},${cell.col}`).join(";");
-
-            if (seen.has(key)) continue;
-            seen.add(key);
-
-            candidates.push({
-              word,
-              letters,
-              cells,
-              survivingLetters,
-            });
+            if (cleared.has(key)) {
+              clearedLetters += 1;
+            } else {
+              constraints.push({
+                index,
+                letter: grid[cellRow][cellCol],
+              });
+            }
           }
+
+          if (!valid || clearedLetters === 0) continue;
+
+          slots.push({
+            cells,
+            constraints,
+            survivingLetters: length - clearedLetters,
+            length,
+          });
         }
       }
     }
   }
 
-  return candidates;
+  // The previous candidate-pool logic ranks by surviving letters first and
+  // word length second. Visit slots in that order so only the best 128
+  // candidates per recency pool need to be materialized.
+  slots.sort(
+    (first, second) =>
+      second.survivingLetters - first.survivingLetters ||
+      second.length - first.length,
+  );
+
+  const addCandidate = (
+    slot: (typeof slots)[number],
+    word: string,
+    letters: string,
+  ): boolean => {
+    const isRecent = recentWords.has(word);
+    const addToAllPool = candidates.length < candidateLimit;
+    const addToNonRecentPool =
+      !isRecent && nonRecentCandidates.length < candidateLimit;
+
+    if (!addToAllPool && !addToNonRecentPool) {
+      return nonRecentCandidates.length < candidateLimit;
+    }
+
+    const key =
+      `${word}:` +
+      slot.cells.map((cell) => `${cell.row},${cell.col}`).join(";");
+    if (seen.has(key)) return nonRecentCandidates.length < candidateLimit;
+    seen.add(key);
+
+    const candidate: Candidate = {
+      word,
+      letters,
+      cells: slot.cells.map((cell) => ({ ...cell })),
+      survivingLetters: slot.survivingLetters,
+    };
+
+    if (addToAllPool) candidates.push(candidate);
+    if (addToNonRecentPool) nonRecentCandidates.push(candidate);
+
+    return nonRecentCandidates.length < candidateLimit;
+  };
+
+  for (const slot of slots) {
+    const keepSearching = dictionaryIndex.forEachMatch(
+      slot.length,
+      slot.constraints,
+      word => addCandidate(slot, word, word),
+    );
+    if (!keepSearching) break;
+
+    const reversedConstraints = slot.constraints.map(({ index, letter }) => ({
+      index: slot.length - index - 1,
+      letter,
+    }));
+    const keepSearchingReversed = dictionaryIndex.forEachMatch(
+      slot.length,
+      reversedConstraints,
+      word => {
+        const reversed = word.split("").reverse().join("");
+        return reversed === word
+          ? true
+          : addCandidate(slot, word, reversed);
+      },
+    );
+    if (!keepSearchingReversed) break;
+  }
+
+  return nonRecentCandidates.length > 0
+    ? nonRecentCandidates
+    : candidates;
 }
 
 function fillClearedCells(
@@ -333,43 +384,6 @@ function scoreBoard(
   );
 }
 
-function chooseCandidatePool(
-  candidates: Candidate[],
-  recentWords: ReadonlySet<string>,
-): Candidate[] {
-  const nonRecent = candidates.filter(
-    (candidate) => !recentWords.has(candidate.word),
-  );
-
-  const source = nonRecent.length > 0 ? nonRecent : candidates;
-
-  const connected = source.filter(
-    (candidate) => candidate.survivingLetters >= 2,
-  );
-
-  const partial = source.filter(
-    (candidate) => candidate.survivingLetters === 1,
-  );
-
-  const fresh = source.filter(
-    (candidate) => candidate.survivingLetters === 0,
-  );
-
-  // Prefer connected candidates, but do not sacrifice recent-word
-  // avoidance merely to force a connection.
-  const preferredPool = connected.length
-    ? connected
-    : partial.length
-      ? partial
-      : fresh;
-
-  return [...preferredPool].sort(
-    (a, b) =>
-      b.survivingLetters - a.survivingLetters ||
-      b.word.length - a.word.length,
-  );
-}
-
 export function generateEndlessReplacement(
   originalGrid: string[][],
   clearedCells: EndlessReplacementCell[],
@@ -380,6 +394,14 @@ export function generateEndlessReplacement(
 
   const rows = originalGrid.length;
   const cols = originalGrid[0].length;
+  const maxWordLength = Math.min(
+    Math.max(3, Math.floor(options.maxWordLength ?? 8)),
+    Math.max(rows, cols),
+  );
+  const dictionaryIndex = getEndlessDictionaryIndex(
+    dictionary,
+    maxWordLength,
+  );
   const cleared = new Set<string>();
 
   for (const cell of clearedCells) {
@@ -405,7 +427,7 @@ export function generateEndlessReplacement(
 
   if (!cleared.size) {
     const grid = cloneGrid(originalGrid);
-    const count = findAvailableWords(grid, dictionary).size;
+    const count = findAvailableWords(grid, dictionaryIndex.wordsSet).size;
 
     return {
       grid,
@@ -421,25 +443,21 @@ export function generateEndlessReplacement(
   const random = options.random ?? Math.random;
   const maxAttempts = Math.max(1, Math.floor(options.maxAttempts ?? 24));
 
-  const maxWordLength = Math.max(
-    3,
-    Math.floor(options.maxWordLength ?? 8),
-  );
-
   const recentWords = new Set(
     [...(options.recentWords ?? new Set<string>())].map((word) =>
       word.trim().toUpperCase(),
     ),
   );
 
-  const words = normaliseDictionary(dictionary, maxWordLength);
-  const wordSet = new Set(words);
-
-  const candidates = findCandidates(originalGrid, cleared, words);
-  const rankedPool = chooseCandidatePool(candidates, recentWords).slice(
-    0,
-    128,
+  const wordSet = dictionaryIndex.wordsSet;
+  const candidates = findCandidates(
+    originalGrid,
+    cleared,
+    dictionaryIndex,
+    maxWordLength,
+    recentWords,
   );
+  const rankedPool = candidates;
 
   let bestGrid: string[][] | null = null;
   let bestCandidate: Candidate | null = null;

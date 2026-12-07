@@ -1,30 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
-const ts = require("typescript");
-
-function loadModule(relativePath) {
-  const fullPath = path.resolve(__dirname, "..", relativePath);
-  const source = fs.readFileSync(fullPath, "utf8");
-
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2020,
-    },
-  }).outputText;
-
-  const module = { exports: {} };
-  const loader = new Function("require", "module", "exports", compiled);
-
-  loader(require, module, module.exports);
-  return module.exports;
-}
-
-const { generateEndlessReplacement } = loadModule(
-  "game/endlessReplacementGenerator.ts",
+const loadModule = require("./loadTsModule.cjs")(
+  path.resolve(__dirname, ".."),
 );
+
+const { generateEndlessReplacement } =
+  loadModule("game/endlessReplacementGenerator.ts");
 
 function seededRandom(seed) {
   let value = seed >>> 0;

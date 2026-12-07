@@ -1,3 +1,5 @@
+import { getEndlessDictionaryIndex } from "./endlessDictionaryIndex";
+
 export type EndlessInitialBoardOptions = {
   size?: number;
   targetWords?: number;
@@ -53,26 +55,6 @@ function weightedLetter(random: () => number): string {
   }
 
   return "E";
-}
-
-function normalizeDictionary(dictionary: Iterable<string>, maxWordLength: number): string[] {
-  const words = new Set<string>();
-
-  for (const entry of dictionary) {
-    if (typeof entry !== "string") continue;
-
-    const word = entry.trim().toUpperCase();
-
-    if (
-      word.length >= 3 &&
-      word.length <= maxWordLength &&
-      /^[A-Z]+$/.test(word)
-    ) {
-      words.add(word);
-    }
-  }
-
-  return [...words];
 }
 
 function getWordPositions(
@@ -134,7 +116,7 @@ function placeWord(
 
 function countAvailableWords(
   grid: string[][],
-  dictionary: Set<string>,
+  dictionary: ReadonlySet<string>,
 ): number {
   const size = grid.length;
   const found = new Set<string>();
@@ -160,6 +142,11 @@ function countAvailableWords(
           if (word.length >= 3 && dictionary.has(word)) {
             found.add(word);
           }
+
+          const reversed = word.split("").reverse().join("");
+          if (word.length >= 3 && dictionary.has(reversed)) {
+            found.add(reversed);
+          }
         }
       }
     }
@@ -170,7 +157,7 @@ function countAvailableWords(
 
 function createCandidate(
   words: string[],
-  dictionary: Set<string>,
+  dictionary: ReadonlySet<string>,
   options: Required<EndlessInitialBoardOptions>,
 ): {
   grid: string[][];
@@ -287,13 +274,17 @@ export function generateEndlessInitialBoard(
     throw new Error("random must be a function.");
   }
 
-  const words = normalizeDictionary(dictionary, options.maxWordLength);
+  const dictionaryIndex = getEndlessDictionaryIndex(
+    dictionary,
+    options.maxWordLength,
+  );
+  const words = [...dictionaryIndex.words];
 
   if (words.length === 0) {
     throw new Error("Dictionary must contain at least one valid word.");
   }
 
-  const dictionarySet = new Set(words);
+  const dictionarySet = dictionaryIndex.wordsSet;
   let best: {
     grid: string[][];
     placedWords: string[];

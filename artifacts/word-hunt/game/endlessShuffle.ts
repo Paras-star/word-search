@@ -1,5 +1,6 @@
 import { generateEndlessInitialBoard } from './endlessInitialBoard';
 import { findEndlessWords } from './endlessWordFinder';
+import { getEndlessDictionaryIndex } from './endlessDictionaryIndex';
 
 export type EndlessShuffleOptions = {
   random?: () => number;
@@ -24,15 +25,6 @@ const TARGET_WORD_COUNT = 8;
 const DEFAULT_MAX_CANDIDATES = 32;
 
 type Quality = Omit<EndlessShuffleResult, 'grid' | 'attempts'>;
-
-function normalizeWords(dictionary: ReadonlySet<string>): Set<string> {
-  return new Set(
-    [...dictionary]
-      .filter((word): word is string => typeof word === 'string')
-      .map((word) => word.trim().toUpperCase())
-      .filter((word) => word.length >= 3 && word.length <= 8 && /^[A-Z]+$/.test(word)),
-  );
-}
 
 function sameGrid(first: string[][] | undefined, second: string[][]): boolean {
   return !!first
@@ -113,7 +105,7 @@ export function generateEndlessShuffleBoard(
   dictionary: ReadonlySet<string>,
   options: EndlessShuffleOptions = {},
 ): EndlessShuffleResult {
-  const words = normalizeWords(dictionary);
+  const words = getEndlessDictionaryIndex(dictionary).wordsSet as Set<string>;
   if (words.size < TARGET_WORD_COUNT) {
     throw new Error('Endless Hunt needs at least eight valid words to shuffle.');
   }

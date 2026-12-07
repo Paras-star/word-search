@@ -59,10 +59,23 @@ function cellKey(cell: EndlessCell): string {
   return `${cell.row},${cell.col}`;
 }
 
-function sameCells(first: EndlessCell[], second: EndlessCell[]): boolean {
+function sameCellSequenceOrReverse(
+  first: EndlessCell[],
+  second: EndlessCell[],
+): boolean {
   if (first.length !== second.length) return false;
-  const keys = new Set(first.map(cellKey));
-  return second.every((cell) => keys.has(cellKey(cell)));
+
+  const matchesInOrder = first.every(
+    (cell, index) =>
+      cell.row === second[index].row &&
+      cell.col === second[index].col,
+  );
+  if (matchesInOrder) return true;
+
+  return first.every((cell, index) => {
+    const reverseCell = second[second.length - index - 1];
+    return cell.row === reverseCell.row && cell.col === reverseCell.col;
+  });
 }
 
 function validStraightSelection(cells: EndlessCell[], size: number): boolean {
@@ -189,7 +202,10 @@ export class EndlessSession {
     if (this.discoveredWords.has(word)) return { status: 'duplicate' };
 
     const placement = findEndlessWords(this.grid, dictionary, 3)
-      .find((candidate) => candidate.word === word && sameCells(candidate.cells, selectedCells));
+      .find((candidate) =>
+        candidate.word === word &&
+        sameCellSequenceOrReverse(candidate.cells, selectedCells),
+      );
     if (!placement) return { status: 'invalid' };
 
     const originalGrid = cloneGrid(this.grid);
