@@ -264,8 +264,7 @@ test('Android keeps reward and rim mounted before opening; clock/play start with
   h.advanceUI(1001);
   const styles = h.atlasStyles();
   assert.equal(styles[1].opacity, 1); // frame24: sheet1, tile8
-  assert.equal(styles[1].top, '-200%');
-  assert.equal(styles[1].left, '0%');
+  assert.deepEqual(styles[1].transform, [{ translateX: '0%' }, { translateY: '-50%' }]);
   assert.equal(h.renders, before, 'no React render or JS tick needed for native frame progression');
   h.advanceUI(1499);
   assert.ok(find(h.tree, 'chest-revealed-artwork').props.style.at(-1).read().opacity > 0);
@@ -346,24 +345,30 @@ test('native crop stays on the closed first atlas tile until its first crop is a
   h.unmount();
 });
 
-test('all 73 frame indices select one exact viewport-relative crop with no sheet-boundary gaps', async () => {
+test('all 73 frame indices select one exact compositor crop with no sheet-boundary gaps', async () => {
   const h = nativeHarness();
   await h.flushJS();
   const expected = [
-    [0, 0], [-100, 0], [-200, 0], [-300, 0],
-    [0, -100], [-100, -100], [-200, -100], [-300, -100],
-    [0, -200], [-100, -200], [-200, -200], [-300, -200],
-    [0, -300], [-100, -300], [-200, -300], [-300, -300],
+    [0, 0], [-25, 0], [-50, 0], [-75, 0],
+    [0, -25], [-25, -25], [-50, -25], [-75, -25],
+    [0, -50], [-25, -50], [-50, -50], [-75, -50],
+    [0, -75], [-25, -75], [-50, -75], [-75, -75],
   ];
+  assert.equal(find(h.tree, 'chest-reveal-slot').props.style.overflow, 'hidden',
+    'the chest slot clips the oversized native atlases');
+  const rendererSource = fs.readFileSync(path.join(root, 'components/ChestFrameRenderer.native.tsx'), 'utf8');
+  assert.match(rendererSource, /viewport:\s*\{\s*width:\s*'100%',\s*height:\s*'100%',\s*overflow:\s*'hidden'/,
+    'the renderer viewport also clips the oversized native atlases');
   for (let frame = 0; frame < 73; frame++) {
     h.setClock(frame * 1000 / 24 + 0.01);
     const styles = h.atlasStyles();
     const atlasIndex = Math.floor(frame / 16);
-    const [left, top] = expected[frame % 16];
+    const [translateX, translateY] = expected[frame % 16];
     assert.equal(styles.filter(style => style.opacity === 1).length, 1, `frame ${frame} has one visible atlas`);
-    assert.equal(styles[atlasIndex].left, `${left}%`, `frame ${frame} horizontal crop`);
-    assert.equal(styles[atlasIndex].top, `${top}%`, `frame ${frame} vertical crop`);
-    assert.ok(styles.every(style => style.left && style.top), `frame ${frame} has no unset crop origin`);
+    assert.deepEqual(styles[atlasIndex].transform, [
+      { translateX: `${translateX}%` }, { translateY: `${translateY}%` },
+    ], `frame ${frame} uses the exact tile crop`);
+    assert.ok(styles.every(style => Array.isArray(style.transform)), `frame ${frame} has a complete crop transform`);
   }
   h.unmount();
 });
@@ -406,6 +411,30 @@ test('native leaving/re-entry uses the same decoded refs but fresh silent animat
   assert.equal(find(next.tree, 'chest-revealed-artwork').props.style.at(-1).read().opacity, 0);
   assert.equal(next.atlasStyles()[0].opacity, 1);
   next.unmount();
+});
+
+test('a completed chest can be opened again after route re-entry', async () => {
+  const first = nativeHarness();
+  await first.flushJS();
+  first.render(true);
+  first.advanceUI(3042);
+  await first.flushJS();
+  assert.equal(first.plays, 1);
+  assert.equal(first.callbacks, 1);
+  first.unmount();
+
+  const second = nativeHarness();
+  await second.flushJS();
+  assert.equal(second.plays, 0, 're-entry remains silent until the chest is tapped');
+  assert.equal(second.callbacks, 0, 'the previous reveal state is not retained');
+  assert.equal(second.atlasStyles()[0].opacity, 1, 'the second chest starts on the closed frame');
+  second.render(true);
+  assert.equal(second.plays, 1);
+  second.advanceUI(3042);
+  await second.flushJS();
+  assert.equal(second.callbacks, 1);
+  assert.equal(find(second.tree, 'chest-revealed-artwork').props.style.at(-1).read().opacity, 1);
+  second.unmount();
 });
 
 test('failed native preparation disables interaction; retry recovers before any opening, with no partial stage waits', async () => {

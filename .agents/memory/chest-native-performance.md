@@ -45,3 +45,17 @@ browser/native execution and image caches have different preparation semantics.
 compare lower-overhead controls, distinguish network/load/decode/display, and seek
 separate device acceptance before claiming an improvement. Do not spend user coins
 to measure presentation readiness; use isolated storage and cancel confirmation.
+
+For native chest animation sheets, crop with compositor transforms and keep overflow
+clipped at both the renderer viewport and chest slot; avoid changing layout `left` /
+`top` on the oversized atlas on every frame.
+
+**Why:** A supplied Android recording showed a brief rectangular piece of the scene
+title/background over the chest in both reward flows. The chest-only atlases had no
+title pixels, and both flows share the native reveal renderer; the oversized moving
+atlas was the shared layer capable of exposing those scene pixels during playback.
+
+**How to apply:** Preserve the frame sequence, timing, artwork and reward states.
+Verify all atlas tile transforms and both reward routes in automated tests, then
+record physical Android playback separately before claiming the visual artifact is
+confirmed gone on device.

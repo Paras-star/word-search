@@ -146,7 +146,7 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
           const width = event.nativeEvent.layout.width;
           if (width > 0 && !layoutReady) setLayoutReady(true);
         }}>
-        <View style={styles.fill} testID="chest-reveal-slot">
+          <View style={styles.slot} testID="chest-reveal-slot">
           {assets && rendererCount > 0 && <>
              <ChestFrameRenderer atlases={assets.atlases.slice(0, rendererCount)} clock={clock}
               onLoad={index => {
@@ -187,6 +187,7 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
 const styles = StyleSheet.create({
   stage: { width: '100%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', maxWidth: 380, alignSelf: 'center' },
   fill: { width: '100%', height: '100%' },
+  slot: { width: '100%', height: '100%', overflow: 'hidden' },
   dumpling: { position: 'absolute', width: '46%', height: '46%', left: '27%', top: '18%' },
   retry: { position: 'absolute', bottom: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.9)' },
   retryText: { fontFamily: 'Inter_700Bold', fontSize: 12, color: '#59686b' },

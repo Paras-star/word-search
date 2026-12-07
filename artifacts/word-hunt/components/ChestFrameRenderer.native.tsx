@@ -17,11 +17,12 @@ function Atlas({ source, index, clock, onLoad, onDisplay, onError }: AtlasProps)
     const row = Math.floor(tile / 4);
     return {
       opacity: Math.floor(frame / 16) === index ? 1 : 0,
-      // Percent offsets are relative to the clipped viewport, exactly one
-      // viewport per tile. This avoids startup drift from a stale measured
-      // width while Android lays out the transformed 4x atlas.
-      left: column === 0 ? '0%' : `${-column * 100}%`,
-      top: row === 0 ? '0%' : `${-row * 100}%`,
+      // Move the oversized atlas on the compositor instead of changing its
+      // layout position every frame. One tile is 25% of the 4x atlas.
+      transform: [
+        { translateX: `${-column * 25}%` },
+        { translateY: `${-row * 25}%` },
+      ],
     };
   });
   return (
