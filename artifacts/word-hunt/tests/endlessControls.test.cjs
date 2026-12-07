@@ -10,6 +10,7 @@ const cache = new Map();
 function load(relativePath) {
   const fullPath = path.resolve(root, relativePath);
   if (cache.has(fullPath)) return cache.get(fullPath).exports;
+  if (fullPath.endsWith('.json')) return require(fullPath);
   const source = fs.readFileSync(fullPath, 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: {
@@ -24,7 +25,10 @@ function load(relativePath) {
     name => {
       if (name === '@/data/dailyWords') return load('data/dailyWords.ts');
       if (name.startsWith('.')) {
-        return load(path.relative(root, path.resolve(path.dirname(fullPath), `${name}.ts`)));
+        return load(path.relative(root, path.resolve(
+          path.dirname(fullPath),
+          /\.(ts|json)$/.test(name) ? name : `${name}.ts`,
+        )));
       }
       return require(name);
     },

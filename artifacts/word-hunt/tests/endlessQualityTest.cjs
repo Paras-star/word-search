@@ -11,7 +11,7 @@ const TURNS_PER_SESSION = 50;
 const RECENT_WORD_WINDOW = 20;
 const SEED = 20261205;
 
-const { DAILY_WORDS } = loadModule('data/dailyWords.ts');
+const { ENDLESS_DICTIONARY } = loadModule('game/endlessDictionary.ts');
 const { findEndlessWords } = loadModule('game/endlessWordFinder.ts');
 const { generateEndlessReplacement } = loadModule(
   'game/endlessReplacementGenerator.ts',
@@ -20,11 +20,7 @@ const { generateEndlessInitialBoard } = loadModule(
   'game/endlessInitialBoard.ts',
 );
 
-const DICTIONARY = new Set(
-  DAILY_WORDS
-    .map(word => word.trim().toUpperCase())
-    .filter(word => /^[A-Z]{3,8}$/.test(word)),
-);
+const DICTIONARY = ENDLESS_DICTIONARY;
 
 function createRandom(seed) {
   let state = seed >>> 0;
@@ -364,6 +360,12 @@ const totalFailures =
   invalidGridFailures +
   generatedWordFailures +
   discoveryFailures;
+
+if (totalFailures !== 0 || deadBoards !== 0 ||
+    sessionsStarted !== SESSION_COUNT ||
+    totalReplacements !== SESSION_COUNT * TURNS_PER_SESSION) {
+  process.exitCode = 1;
+}
 
 const successfulReplacements =
   totalReplacements -

@@ -1,9 +1,9 @@
-import { DAILY_WORDS } from '@/data/dailyWords';
+import dictionary from '../data/endless/dictionary.json';
+import { getEndlessDictionaryIndex } from './endlessDictionaryIndex';
 
-// Prototype source shared with the Endless quality simulation.
-// Keep this adapter separate so a curated production list can replace it later.
-export const ENDLESS_DICTIONARY: ReadonlySet<string> = new Set(
-  DAILY_WORDS
-    .map((word) => word.trim().toUpperCase())
-    .filter((word) => /^[A-Z]{3,8}$/.test(word)),
-);
+// Bundled data includes the complete upstream notices, including in native
+// builds. No network, source-dictionary imports, or per-screen normalization.
+export const ENDLESS_DICTIONARY_INDEX =
+  getEndlessDictionaryIndex(dictionary.words.split('\n'));
+export const ENDLESS_DICTIONARY = ENDLESS_DICTIONARY_INDEX.wordsSet;
+export const ENDLESS_DICTIONARY_NOTICES = dictionary.notices;

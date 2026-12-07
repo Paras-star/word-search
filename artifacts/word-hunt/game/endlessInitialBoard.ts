@@ -6,6 +6,7 @@ export type EndlessInitialBoardOptions = {
   maxAttempts?: number;
   maxWordLength?: number;
   random?: () => number;
+  excludedWords?: ReadonlySet<string>;
 };
 
 export type EndlessInitialBoardResult = {
@@ -249,6 +250,7 @@ export function generateEndlessInitialBoard(
     maxAttempts: suppliedOptions.maxAttempts ?? 20,
     maxWordLength: suppliedOptions.maxWordLength ?? 8,
     random: suppliedOptions.random ?? Math.random,
+    excludedWords: suppliedOptions.excludedWords ?? new Set<string>(),
   };
 
   if (!Number.isInteger(options.size) || options.size < 3) {
@@ -278,7 +280,8 @@ export function generateEndlessInitialBoard(
     dictionary,
     options.maxWordLength,
   );
-  const words = [...dictionaryIndex.words];
+  const words = dictionaryIndex.words.filter(word =>
+    !options.excludedWords.has(word));
 
   if (words.length === 0) {
     throw new Error("Dictionary must contain at least one valid word.");

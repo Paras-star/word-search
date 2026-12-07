@@ -105,7 +105,7 @@ export function generateEndlessShuffleBoard(
   dictionary: ReadonlySet<string>,
   options: EndlessShuffleOptions = {},
 ): EndlessShuffleResult {
-  const words = getEndlessDictionaryIndex(dictionary).wordsSet as Set<string>;
+  const words = getEndlessDictionaryIndex(dictionary).wordsSet;
   if (words.size < TARGET_WORD_COUNT) {
     throw new Error('Endless Hunt needs at least eight valid words to shuffle.');
   }
@@ -113,9 +113,14 @@ export function generateEndlessShuffleBoard(
   const recentWords = new Set(
     [...(options.recentWords ?? new Set<string>())].map((word) => word.trim().toUpperCase()),
   );
-  const freshWords = new Set([...words].filter((word) => !recentWords.has(word)));
-  const generationWords = freshWords.size >= TARGET_WORD_COUNT ? freshWords : words;
-  const minimumFreshWords = Math.min(TARGET_WORD_COUNT, freshWords.size);
+  let recentCount = 0;
+  for (const word of recentWords) {
+    if (words.has(word)) recentCount += 1;
+  }
+  const freshWordCount = words.size - recentCount;
+  const excludedWords = freshWordCount >= TARGET_WORD_COUNT
+    ? recentWords : new Set<string>();
+  const minimumFreshWords = Math.min(TARGET_WORD_COUNT, freshWordCount);
   const maxCandidates = Number.isInteger(options.maxCandidates)
     ? Math.max(1, options.maxCandidates!)
     : DEFAULT_MAX_CANDIDATES;
@@ -123,12 +128,13 @@ export function generateEndlessShuffleBoard(
   let best: { grid: string[][]; quality: Quality; attempts: number } | null = null;
 
   for (let attempt = 1; attempt <= maxCandidates; attempt += 1) {
-    const candidate = generateEndlessInitialBoard(generationWords, {
+    const candidate = generateEndlessInitialBoard(words, {
       size: BOARD_SIZE,
       targetWords: TARGET_WORD_COUNT,
       maxAttempts: 1,
       maxWordLength: BOARD_SIZE,
       random,
+      excludedWords,
     });
     if (sameGrid(options.currentGrid, candidate.grid)) continue;
 

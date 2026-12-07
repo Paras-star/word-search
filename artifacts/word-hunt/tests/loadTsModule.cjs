@@ -8,6 +8,12 @@ module.exports = function createTsLoader(root) {
   function load(relativePath) {
     const fullPath = path.resolve(root, relativePath);
     if (cache.has(fullPath)) return cache.get(fullPath).exports;
+    if (fullPath.endsWith('.json')) {
+      const value = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      const exports = { ...value, default: value };
+      cache.set(fullPath, { exports });
+      return exports;
+    }
 
     const source = fs.readFileSync(fullPath, 'utf8');
     const compiled = ts.transpileModule(source, {
@@ -25,7 +31,7 @@ module.exports = function createTsLoader(root) {
 
         const dependencyPath = path.resolve(
           path.dirname(fullPath),
-          name.endsWith('.ts') ? name : `${name}.ts`,
+          /\.(ts|json)$/.test(name) ? name : `${name}.ts`,
         );
 
         return load(path.relative(root, dependencyPath));

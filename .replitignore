@@ -6,3 +6,6 @@
 
 # Disposable development performance harness; never application runtime code.
 artifacts/word-hunt/performance
+
+# Development-only source archives and benchmark outputs.
+generated-artifacts

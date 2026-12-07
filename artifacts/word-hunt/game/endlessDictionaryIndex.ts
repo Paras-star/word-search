@@ -163,6 +163,11 @@ export function getEndlessDictionaryIndex(
   if (!index) {
     index = new EndlessDictionaryIndex(dictionary, maxWordLength);
     indexes.set(maxWordLength, index);
+    // Consumers pass the canonical normalized set back to finders/generators.
+    // Alias it to this same instance instead of normalizing/indexing a copy.
+    const aliases = new Map([[maxWordLength, index]]);
+    indexCache.set(index.wordsSet, aliases);
+    indexCache.set(index.words, aliases);
   }
 
   return index;

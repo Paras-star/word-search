@@ -3,7 +3,7 @@ const { performance } = require('node:perf_hooks');
 
 const root = path.resolve(__dirname, '..');
 const loadModule = require('../tests/loadTsModule.cjs')(root);
-const { getEndlessDictionaryIndex } =
+const { getEndlessDictionaryIndex, EndlessDictionaryIndex } =
   loadModule('game/endlessDictionaryIndex.ts');
 const { generateEndlessInitialBoard } =
   loadModule('game/endlessInitialBoard.ts');
@@ -139,9 +139,25 @@ function summarizeRate(samples, predicate) {
   };
 }
 
-function benchmarkSize(size, iterations) {
-  const dictionary = makeSyntheticDictionary(size);
+function benchmarkSize(size, iterations, dictionary = makeSyntheticDictionary(size)) {
   const seedFor = iteration => (BASE_SEED + iteration * 9973 + size) >>> 0;
+  const creationTimes = [];
+  const fullCreationTimes = [];
+  // Keep only timing values, not 100 large index instances.
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const startedAt = performance.now();
+    const index = new EndlessDictionaryIndex(dictionary);
+    creationTimes.push({ ms: performance.now() - startedAt });
+    const length = index.words[0].length;
+    index.forEachMatch(length, [{ index: 0, letter: 'A' }], () => false);
+    fullCreationTimes.push({ ms: performance.now() - startedAt });
+  }
+  const reusableIndex = getEndlessDictionaryIndex(dictionary);
+  reusableIndex.forEachMatch(
+    reusableIndex.words[0].length,
+    [{ index: 0, letter: 'A' }],
+    () => false,
+  );
 
   const initialBoard = measure(iterations, iteration =>
     generateEndlessInitialBoard(dictionary, {
@@ -165,15 +181,25 @@ function benchmarkSize(size, iterations) {
   const recentWords = new Set(
     [...dictionaryIndex.words].slice(0, Math.min(20, dictionaryIndex.words.length)),
   );
+  const fixtures = process.argv.includes('--actual')
+    ? initialBoard.samples.map((sample, iteration) => {
+      if (!sample.value) throw new Error('Cannot prepare a failed initial board.');
+      const grid = sample.value.grid;
+      const found = findEndlessWords(grid, dictionary);
+      return { grid, cells: found[iteration % found.length].cells };
+    })
+    : Array.from({ length: iterations }, () => ({
+      grid: prepared.grid, cells: CLEARED_CELLS,
+    }));
 
-  const wordDiscovery = measure(iterations, () =>
-    findEndlessWords(prepared.grid, dictionaryIndex.wordsSet),
+  const wordDiscovery = measure(iterations, iteration =>
+    findEndlessWords(fixtures[iteration].grid, dictionaryIndex.wordsSet),
   );
 
   const replacement = measure(iterations, iteration =>
     generateEndlessReplacement(
-      prepared.grid,
-      CLEARED_CELLS,
+      fixtures[iteration].grid,
+      fixtures[iteration].cells,
       dictionary,
       {
         random: createRandom(seedFor(iteration + 2 * iterations)),
@@ -211,7 +237,11 @@ function benchmarkSize(size, iterations) {
 
   return {
     dictionarySize: size,
-    syntheticData: `first ${size} base-26 ${WORD_LENGTH}-letter strings`,
+    data: process.argv.includes('--actual')
+      ? 'Bundled expanded English production dictionary'
+      : `first ${size} base-26 ${WORD_LENGTH}-letter strings`,
+    dictionaryIndexCreation: summarize(creationTimes),
+    fullPositionalIndexCreation: summarize(fullCreationTimes),
     initialBoard: {
       ...summarize(initialBoard.samples),
       attempts: summarizeAttempts(initialBoard.samples, result => result.attempts),
@@ -254,19 +284,29 @@ function benchmarkSize(size, iterations) {
 
 function main() {
   const iterations = parseIterations();
-  const results = DICTIONARY_SIZES.map(size =>
-    benchmarkSize(size, iterations),
-  );
+  const actual = process.argv.includes('--actual');
+  const production = actual
+    ? loadModule('game/endlessDictionary.ts').ENDLESS_DICTIONARY : null;
+  const results = actual
+    ? [benchmarkSize(production.size, iterations, production)]
+    : DICTIONARY_SIZES.map(size => benchmarkSize(size, iterations));
 
   process.stdout.write(`${JSON.stringify({
-    benchmark: 'Endless Hunt synthetic dictionary benchmark',
+    benchmark: actual
+      ? 'Endless Hunt actual English dictionary benchmark'
+      : 'Endless Hunt synthetic dictionary benchmark',
     node: process.version,
     platform: `${process.platform}-${process.arch}`,
     iterations,
     seed: BASE_SEED,
     grid: `${GRID_SIZE}x${GRID_SIZE}`,
     replacementAttempts: 24,
-    note: 'Synthetic timing indicates algorithm scaling, not English-list performance.',
+    replacementFixture: actual
+      ? 'A discoverable word on each separately seeded initial board; fixtures prepared outside timing.'
+      : 'Four fixed cleared cells on one seeded initial board.',
+    note: actual
+      ? 'Node/Linux measurements, not mobile performance. Separate cold index creation and warm gameplay operations; JSON parsing/import is not timed.'
+      : 'Synthetic timing indicates algorithm scaling, not English-list performance.',
     results,
   }, null, 2)}\n`);
 }

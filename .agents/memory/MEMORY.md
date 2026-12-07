@@ -23,3 +23,4 @@
 - [Published artwork verification](published-artwork-verification.md) — successful Expo preview images do not establish published asset availability; verify HTTP responses separately from layout.
 - [Development performance measurements](development-performance-measurements.md) — pin source against Fast Refresh; count child calls, not retained fiber flags.
 - [Approved Daily Hunt visuals](daily-hunt-approved-design.md) — calendar, ~200 ms selection transition, and completion designs are approved; approval does not authorize builds or publishing.
+- [Endless vocabulary policy](endless-vocabulary-policy.md) — quality over count targets; attested US/UK forms, uncommon words, and scoped content filtering without changing other modes.
