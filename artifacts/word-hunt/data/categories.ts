@@ -29,6 +29,10 @@ export const CATEGORIES: Category[] = [
   { id: 'kitchen', name: 'Kitchen', emoji: '🍴', words: ['WHISK', 'LADLE', 'SPATULA', 'COLANDER', 'GRATER', 'PEELER', 'KETTLE', 'TOASTER', 'BLENDER', 'OVEN', 'SKILLET', 'SAUCEPAN', 'TONGS', 'APRON', 'ROLLINGPIN', 'CUTTINGBOARD'], wordLabels: { ROLLINGPIN: 'Rolling Pin', CUTTINGBOARD: 'Cutting Board' } },
   { id: 'transport', name: 'Transport', emoji: '✈️', words: ['BICYCLE', 'SCOOTER', 'MOTORCYCLE', 'BUS', 'TRAM', 'SUBWAY', 'HELICOPTER', 'AIRPLANE', 'GLIDER', 'FERRY', 'YACHT', 'CANOE', 'TRACTOR', 'AMBULANCE', 'LOCOMOTIVE', 'RICKSHAW'] },
   { id: 'buildings', name: 'Buildings', emoji: '🏢', words: ['CASTLE', 'MUSEUM', 'LIBRARY', 'HOSPITAL', 'STADIUM', 'TEMPLE', 'MOSQUE', 'CHURCH', 'PALACE', 'LIGHTHOUSE', 'FACTORY', 'AIRPORT', 'STATION', 'THEATRE', 'MONUMENT', 'AQUARIUM'] },
+  { id: 'weather', name: 'Weather', emoji: '⛅', words: ['THUNDER', 'LIGHTNING', 'DRIZZLE', 'DOWNPOUR', 'BLIZZARD', 'HAILSTONE', 'TORNADO', 'CYCLONE', 'MONSOON', 'DROUGHT', 'HEATWAVE', 'FROST', 'FOGBANK', 'RAINBOW', 'HURRICANE', 'SNOWFALL'] },
+  { id: 'school', name: 'School', emoji: '🏫', words: ['NOTEBOOK', 'BACKPACK', 'PENCIL', 'ERASER', 'RULER', 'COMPASS', 'PROTRACTOR', 'BLACKBOARD', 'CHALK', 'TEXTBOOK', 'HOMEWORK', 'TIMETABLE', 'CLASSROOM', 'LABORATORY', 'DICTIONARY', 'GRADUATION'] },
+  { id: 'insects', name: 'Insects', emoji: '🦋', words: ['BUTTERFLY', 'BEETLE', 'DRAGONFLY', 'GRASSHOPPER', 'FIREFLY', 'LADYBUG', 'ANT', 'TERMITE', 'CRICKET', 'MANTIS', 'CATERPILLAR', 'MOSQUITO', 'HOUSEFLY', 'WASP', 'BUMBLEBEE', 'CICADA'] },
+  { id: 'festivals', name: 'Festivals', emoji: '🎆', words: ['DIWALI', 'HOLI', 'EASTER', 'HALLOWEEN', 'CHRISTMAS', 'HANUKKAH', 'EID', 'CARNIVAL', 'OKTOBERFEST', 'THANKSGIVING', 'NEWYEAR', 'HORNBILL', 'DUNKIRK', 'THINGYAN', 'MARDIGRAS', 'MASLENISA'] },
 ];
 
 export function getCategory(id: string | undefined): Category {
