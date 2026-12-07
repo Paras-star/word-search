@@ -83,6 +83,78 @@ test('creates a playable 8×8 starting board without category or persisted state
   assert.match(session.board[0][0], /^[A-Z]$/);
 });
 
+test('hints return an exact undiscovered placement, including reversed and diagonal words', () => {
+  const reverse = gridWith('TAC');
+  const reverseSession = new EndlessSession(reverse, 0);
+  const horizontalHint = reverseSession.findHint(new Set(['CAT']), () => 0);
+  assert.deepEqual(horizontalHint, {
+    word: 'CAT',
+    cells: [{ row: 0, col: 2 }, { row: 0, col: 1 }, { row: 0, col: 0 }],
+  });
+
+  const diagonal = Array.from({ length: 8 }, () => Array(8).fill('X'));
+  diagonal[0][0] = 'T';
+  diagonal[1][1] = 'A';
+  diagonal[2][2] = 'C';
+  const diagonalHint = new EndlessSession(diagonal, 0).findHint(new Set(['CAT']), () => 0);
+  assert.deepEqual(diagonalHint, {
+    word: 'CAT',
+    cells: [{ row: 2, col: 2 }, { row: 1, col: 1 }, { row: 0, col: 0 }],
+  });
+});
+
+test('hints exclude discovered words and return no hint when none remain', async () => {
+  const grid = gridWith('CAT');
+  [...'DOG'].forEach((letter, col) => { grid[1][col] = letter; });
+  const session = new EndlessSession(grid, 0);
+  const dictionary = new Set(['CAT', 'DOG']);
+  const hint = session.findHint(dictionary, () => 0);
+  assert.equal(hint.word, 'CAT');
+  const accepted = await session.submitSelection(
+    hint.cells, dictionary, async board => unchangedReplacement(board),
+  );
+  assert.equal(accepted.status, 'accepted');
+  assert.equal(session.findHint(dictionary, () => 0).word, 'DOG');
+
+  const dog = findEndlessWords(session.board, dictionary).find(word => word.word === 'DOG');
+  await session.submitSelection(dog.cells, dictionary, async board => unchangedReplacement(board));
+  assert.equal(session.findHint(dictionary), null);
+});
+
+test('shuffling preserves the current score and discovered-word history', async () => {
+  const grid = gridWith('CAT');
+  [...'DOG'].forEach((letter, col) => { grid[1][col] = letter; });
+  const session = new EndlessSession(grid, 0);
+  await session.submitSelection(
+    catForward, new Set(['CAT', 'DOG']), async board => unchangedReplacement(board),
+  );
+  const previousStats = session.stats;
+  const nextGrid = gridWith('CAT');
+  [...'DOG'].forEach((letter, col) => { nextGrid[1][col] = letter; });
+  assert.equal(session.replaceBoard(nextGrid), true);
+  assert.deepEqual(session.board, nextGrid);
+  assert.deepEqual(session.stats, previousStats);
+  assert.deepEqual([...session.getRecentWords()], ['CAT']);
+  assert.equal(session.findHint(new Set(['CAT', 'DOG']), () => 0).word, 'DOG');
+});
+
+test('shuffling rejects invalid grids and cannot replace an active or ended session', async () => {
+  const session = new EndlessSession(gridWith('CAT'), 0);
+  const original = session.board;
+  assert.throws(() => session.replaceBoard([['A']]), /8×8/);
+  assert.deepEqual(session.board, original);
+
+  let release;
+  const pending = session.submitSelection(catForward, new Set(['CAT']), () =>
+    new Promise(resolve => { release = resolve; }),
+  );
+  assert.equal(session.replaceBoard(gridWith('DOG')), false);
+  release(unchangedReplacement(original));
+  await pending;
+  session.end(1);
+  assert.equal(session.replaceBoard(gridWith('DOG')), false);
+});
+
 test('accepts forward and reverse selections in the dictionary', async () => {
   for (const cells of [catForward, catReverse]) {
     const session = new EndlessSession(gridWith('CAT'), 1000);

@@ -33,7 +33,7 @@ export const watchRewardedForCoins = async (_awardCoins: (amount: number) => Pro
   Promise<'earned' | 'closed' | 'unavailable' | 'save-failed'> => 'unavailable';
 export const subscribeToAds = (_listener: () => void) => () => {};
 export type WatchResult = 'earned' | 'closed' | 'unavailable' | 'save-failed' | 'cancelled';
-export type RewardPlacement = 'home-coins' | 'puzzle-hints' | 'results-coins';
+export type RewardPlacement = 'home-coins' | 'puzzle-hints' | 'results-coins' | 'endless-hints' | 'endless-shuffle';
 export const watchRewarded = async (
   _onEarned: () => void | boolean | Promise<void | boolean>,
   _placement: RewardPlacement = 'results-coins',

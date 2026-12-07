@@ -21,6 +21,14 @@ test('Endless Hunt is independently reachable and registered as its own route', 
   assert.match(route, /setGrid\(initial\.session\.board\)/);
   assert.match(route, /<EndlessGrid[\s\S]*?grid=\{grid\}/);
   assert.match(route, /testID="endless-grid"/);
+  assert.match(route, /useRewardedAd\('endless-hints'\)/);
+  assert.match(route, /useRewardedAd\('endless-shuffle'\)/);
+  assert.match(route, /INITIAL_HINT_CREDITS = 3/);
+  assert.match(route, /INITIAL_SHUFFLE_CREDITS = 1/);
+  assert.match(route, /testID="endless-hint-button"/);
+  assert.match(route, /testID="endless-shuffle-button"/);
+  assert.match(route, /testID="endless-hints-reward-button"/);
+  assert.match(route, /testID="endless-shuffle-reward-button"/);
 });
 
 test('the session route guards completion and always returns directly to Home', () => {
@@ -35,5 +43,5 @@ test('the session route guards completion and always returns directly to Home', 
   assert.match(route, /onPress=\{returnToHome\}/);
   assert.match(route, /<EndlessCompletion result=\{results\} onHome=\{returnToHome\} \/>/);
   assert.doesNotMatch(route, /router\.replace\('\/mode'\)|BACK TO MODES|HUNT COMPLETE/);
-  assert.doesNotMatch(route, /useRewardedAd|createCoinReward|awardCoins|countdown|timeLeft/);
+  assert.doesNotMatch(route, /createCoinReward|awardCoins|countdown|timeLeft/);
 });

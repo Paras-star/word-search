@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, SoftButton } from '@/components/GameUI';
 import EndlessCompletion from '@/components/EndlessCompletion';
 import { useColors } from '@/hooks/useColors';
+import { useRewardedAd } from '@/hooks/useRewardedAd';
 import { ENDLESS_DICTIONARY } from '@/game/endlessDictionary';
 import {
   createInitialEndlessSession,
@@ -26,12 +27,18 @@ import {
   type EndlessSessionStats,
 } from '@/game/endlessSession';
 import { generateEndlessReplacement } from '@/game/endlessReplacementGenerator';
+import { generateEndlessShuffleBoard } from '@/game/endlessShuffle';
 import type { EndlessCell } from '@/game/endlessWordFinder';
 import { gridCellFromPoint, lineCells, type GridBounds } from '@/game/puzzle';
 import { playSound } from '@/services/audio';
+import { createSessionCreditReward } from '@/services/rewardedBenefits';
+import type { RewardedUiStatus } from '@/hooks/useRewardedAd';
 
 const BACKGROUND = require('../assets/images/backgrounds/mode-selection-background.png');
 const BOARD_SIZE = 8;
+const INITIAL_HINT_CREDITS = 3;
+const INITIAL_SHUFFLE_CREDITS = 1;
+const HINT_PREVIEW_MS = 1800;
 
 function cellKey(cell: EndlessCell): string {
   return `${cell.row}-${cell.col}`;
@@ -40,19 +47,25 @@ function cellKey(cell: EndlessCell): string {
 const GridCell = memo(function GridCell({
   letter,
   selected,
+  hinted,
   replacing,
   newlyAdded,
   backgroundColor,
+  hintBackgroundColor,
   borderColor,
+  hintBorderColor,
   letterColor,
   selectedLetterColor,
 }: {
   letter: string;
   selected: boolean;
+  hinted: boolean;
   replacing: boolean;
   newlyAdded: boolean;
   backgroundColor: string;
+  hintBackgroundColor: string;
   borderColor: string;
+  hintBorderColor: string;
   letterColor: string;
   selectedLetterColor: string;
 }) {
@@ -82,7 +95,11 @@ const GridCell = memo(function GridCell({
 
   return <Animated.View style={[
     styles.cell,
-    { opacity, backgroundColor: selected ? backgroundColor : undefined, borderColor },
+    {
+      opacity,
+      backgroundColor: selected ? backgroundColor : hinted ? hintBackgroundColor : undefined,
+      borderColor: selected ? backgroundColor : hinted ? hintBorderColor : borderColor,
+    },
   ]}>
     <Text style={[styles.letter, { color: selected ? selectedLetterColor : letterColor }]}>{letter}</Text>
   </Animated.View>;
@@ -91,6 +108,7 @@ const GridCell = memo(function GridCell({
 const EndlessGrid = memo(function EndlessGrid({
   grid,
   selectedCells,
+  hintedCells,
   replacing,
   newlyAdded,
   gridContentRef,
@@ -99,6 +117,7 @@ const EndlessGrid = memo(function EndlessGrid({
 }: {
   grid: string[][];
   selectedCells: EndlessCell[];
+  hintedCells: EndlessCell[];
   replacing: boolean;
   newlyAdded: ReadonlySet<string>;
   gridContentRef: React.RefObject<View | null>;
@@ -107,6 +126,7 @@ const EndlessGrid = memo(function EndlessGrid({
 }) {
   const colors = useColors();
   const selected = useMemo(() => new Set(selectedCells.map(cellKey)), [selectedCells]);
+  const hinted = useMemo(() => new Set(hintedCells.map(cellKey)), [hintedCells]);
 
   return <View
     ref={gridContentRef}
@@ -121,10 +141,13 @@ const EndlessGrid = memo(function EndlessGrid({
           key={colIndex}
           letter={letter}
           selected={selected.has(key)}
+          hinted={hinted.has(key)}
           replacing={replacing}
           newlyAdded={newlyAdded.has(key)}
           backgroundColor={colors.primary}
+          hintBackgroundColor={colors.accent}
           borderColor={colors.border}
+          hintBorderColor={colors.primary}
           letterColor={colors.foreground}
           selectedLetterColor={colors.primaryForeground}
         />;
@@ -133,17 +156,76 @@ const EndlessGrid = memo(function EndlessGrid({
   </View>;
 });
 
+function EndlessRewardButton({
+  label,
+  reward,
+  status,
+  loading,
+  disabled,
+  testID,
+  onPress,
+  colors,
+}: {
+  label: string;
+  reward: string;
+  status: RewardedUiStatus;
+  loading: boolean;
+  disabled: boolean;
+  testID: string;
+  onPress: () => void;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const detail = status === 'pending' || loading
+    ? 'Loading…'
+    : status === 'earned'
+      ? 'Added'
+      : status === 'closed'
+        ? 'No reward'
+        : status === 'unavailable'
+          ? 'Unavailable'
+          : status === 'failed'
+            ? 'Not added'
+            : reward;
+  const detailColor = status === 'unavailable' || status === 'failed' || status === 'closed'
+    ? colors.warning
+    : status === 'earned' ? colors.success : colors.mutedForeground;
+
+  return <Pressable
+    accessible
+    accessibilityRole="button"
+    accessibilityLabel={`${label}. Watch a rewarded ad to add ${reward} to this Endless Hunt session.`}
+    accessibilityState={{ disabled }}
+    accessibilityLiveRegion="polite"
+    disabled={disabled}
+    testID={testID}
+    onPress={onPress}
+    style={({ pressed }) => [
+      styles.creditAction,
+      {
+        backgroundColor: colors.card,
+        borderColor: colors.border,
+        opacity: disabled ? 0.55 : pressed ? 0.76 : 1,
+      },
+    ]}
+  >
+    <Text numberOfLines={1} style={[styles.creditActionTitle, { color: colors.foreground }]}>{label}</Text>
+    <Text numberOfLines={1} style={[styles.creditActionDetail, { color: detailColor }]}>{detail}</Text>
+  </Pressable>;
+}
+
 export default function EndlessScreen() {
   const router = useRouter();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const hintAd = useRewardedAd('endless-hints');
+  const shuffleAd = useRewardedAd('endless-shuffle');
   const { width, height } = useWindowDimensions();
   const topInset = Platform.OS === 'web' ? Math.max(67, insets.top) : insets.top;
   const bottomInset = Platform.OS === 'web' ? Math.max(34, insets.bottom) : insets.bottom;
   const boardSize = Math.max(0, Math.min(
     width - 32,
     400,
-    height - topInset - bottomInset - (width > height ? 190 : 224),
+    height - topInset - bottomInset - (width > height ? 232 : 266),
   ));
 
   const [ready, setReady] = useState(false);
@@ -151,21 +233,30 @@ export default function EndlessScreen() {
   const [sessionStats, setSessionStats] = useState<EndlessSessionStats>(EMPTY_ENDLESS_STATS);
   const [grid, setGrid] = useState<string[][]>([]);
   const [selectedCells, setSelectedCells] = useState<EndlessCell[]>([]);
+  const [hintedCells, setHintedCells] = useState<EndlessCell[]>([]);
+  const [hintCredits, setHintCredits] = useState(INITIAL_HINT_CREDITS);
+  const [shuffleCredits, setShuffleCredits] = useState(INITIAL_SHUFFLE_CREDITS);
   const [replacing, setReplacing] = useState(false);
+  const [shuffling, setShuffling] = useState(false);
   const [newlyAdded, setNewlyAdded] = useState<Set<string>>(new Set());
   const [feedback, setFeedback] = useState<{ text: string; accepted: boolean } | null>(null);
   const [results, setResults] = useState<EndlessSessionResult | null>(null);
 
   const sessionRef = useRef<EndlessSession | null>(null);
   const selectedCellsRef = useRef<EndlessCell[]>([]);
+  const hintCreditsRef = useRef(INITIAL_HINT_CREDITS);
+  const shuffleCreditsRef = useRef(INITIAL_SHUFFLE_CREDITS);
   const replacingRef = useRef(false);
   const finishedRef = useRef(false);
+  const hintActiveRef = useRef(false);
+  const rewardActionActiveRef = useRef(false);
   const mountedRef = useRef(true);
   const gridBoundsRef = useRef<GridBounds | null>(null);
   const gridContentRef = useRef<View>(null);
   const measurementVersion = useRef(0);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cellAnimationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -185,6 +276,7 @@ export default function EndlessScreen() {
       clearTimeout(timer);
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       if (cellAnimationTimer.current) clearTimeout(cellAnimationTimer.current);
+      if (hintTimer.current) clearTimeout(hintTimer.current);
     };
   }, []);
 
@@ -198,8 +290,15 @@ export default function EndlessScreen() {
     });
   }, []);
 
+  const clearHint = useCallback(() => {
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = null;
+    hintActiveRef.current = false;
+    setHintedCells([]);
+  }, []);
+
   const cellFromEvent = useCallback((event: GestureResponderEvent): EndlessCell | null => {
-    if (replacingRef.current || finishedRef.current) return null;
+    if (replacingRef.current || finishedRef.current || rewardActionActiveRef.current) return null;
     const bounds = gridBoundsRef.current;
     if (!bounds) return null;
     const { pageX, pageY } = event.nativeEvent;
@@ -212,16 +311,17 @@ export default function EndlessScreen() {
   }, []);
 
   const grantSelection = useCallback((cell: EndlessCell | null) => {
-    if (!cell || replacingRef.current || finishedRef.current) return;
+    if (!cell || replacingRef.current || finishedRef.current || rewardActionActiveRef.current) return;
+    clearHint();
     selectedCellsRef.current = [cell];
     setSelectedCells([cell]);
     playSound('drag');
-  }, []);
+  }, [clearHint]);
 
   const updateSelection = useCallback((cell: EndlessCell | null) => {
     const current = selectedCellsRef.current;
     const start = current[0];
-    if (!cell || !start || replacingRef.current || finishedRef.current) return;
+    if (!cell || !start || replacingRef.current || finishedRef.current || rewardActionActiveRef.current) return;
     const last = current[current.length - 1];
     if (last.row === cell.row && last.col === cell.col) return;
     const next = lineCells(start, cell, BOARD_SIZE);
@@ -244,9 +344,159 @@ export default function EndlessScreen() {
     }, accepted ? 1100 : 1300);
   }, []);
 
+  const useHint = useCallback(() => {
+    if (
+      !ready
+      || replacingRef.current
+      || finishedRef.current
+      || rewardActionActiveRef.current
+      || hintActiveRef.current
+    ) return;
+    const session = sessionRef.current;
+    if (!session) return;
+    if (hintCreditsRef.current <= 0) {
+      showFeedback('No hints left. Earn more with Hints+.');
+      return;
+    }
+
+    const hint = session.findHint(ENDLESS_DICTIONARY);
+    if (!hint) {
+      showFeedback('No undiscovered words to hint right now.');
+      return;
+    }
+
+    hintCreditsRef.current -= 1;
+    setHintCredits(hintCreditsRef.current);
+    hintActiveRef.current = true;
+    setHintedCells(hint.cells);
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => {
+      if (mountedRef.current) {
+        hintActiveRef.current = false;
+        setHintedCells([]);
+      }
+      hintTimer.current = null;
+    }, HINT_PREVIEW_MS);
+    showFeedback('Follow the highlighted letters.', true);
+    playSound('tap');
+  }, [ready, showFeedback]);
+
+  const shuffleBoard = useCallback(async () => {
+    if (
+      !ready
+      || replacingRef.current
+      || finishedRef.current
+      || rewardActionActiveRef.current
+    ) return;
+    if (shuffleCreditsRef.current <= 0) {
+      showFeedback('No shuffles left. Earn one with Shuffle+.');
+      return;
+    }
+    const session = sessionRef.current;
+    if (!session) return;
+
+    replacingRef.current = true;
+    setReplacing(true);
+    setShuffling(true);
+    playSound('tap');
+    try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if (!mountedRef.current || finishedRef.current || sessionRef.current !== session) return;
+      const nextBoard = generateEndlessShuffleBoard(ENDLESS_DICTIONARY, {
+        random: Math.random,
+        recentWords: session.getRecentWords(),
+        currentGrid: session.board,
+      });
+      if (!session.replaceBoard(nextBoard.grid)) {
+        throw new Error('The Endless Hunt session is no longer active.');
+      }
+
+      shuffleCreditsRef.current -= 1;
+      setShuffleCredits(shuffleCreditsRef.current);
+      setGrid(session.board);
+      setSelectedCells([]);
+      selectedCellsRef.current = [];
+      clearHint();
+      setNewlyAdded(new Set(
+        nextBoard.grid.flatMap((row, rowIndex) => row.map((_, colIndex) => `${rowIndex}-${colIndex}`)),
+      ));
+      if (cellAnimationTimer.current) clearTimeout(cellAnimationTimer.current);
+      cellAnimationTimer.current = setTimeout(() => {
+        if (mountedRef.current) setNewlyAdded(new Set());
+        cellAnimationTimer.current = null;
+      }, 300);
+      showFeedback(`Board shuffled · ${nextBoard.availableWordCount} words ready.`, true);
+    } catch (error) {
+      if (mountedRef.current) showFeedback('The board could not be shuffled. Try again.');
+      console.warn('[Endless Hunt] Shuffle failed; the board and credit were kept unchanged.', error);
+    } finally {
+      replacingRef.current = false;
+      if (mountedRef.current) {
+        setReplacing(false);
+        setShuffling(false);
+      }
+    }
+  }, [clearHint, ready, showFeedback]);
+
+  const runRewardedCredit = useCallback(async (kind: 'hints' | 'shuffle') => {
+    const session = sessionRef.current;
+    if (
+      !session
+      || !mountedRef.current
+      || finishedRef.current
+      || replacingRef.current
+      || rewardActionActiveRef.current
+    ) return;
+    const ad = kind === 'hints' ? hintAd : shuffleAd;
+    if (ad.pending || ad.loading) return;
+
+    const amount = kind === 'hints' ? 3 : 1;
+    const grant = createSessionCreditReward(
+      session,
+      () => mountedRef.current && !finishedRef.current ? sessionRef.current : null,
+      (credits) => {
+        if (kind === 'hints') {
+          hintCreditsRef.current += credits;
+          setHintCredits(hintCreditsRef.current);
+        } else {
+          shuffleCreditsRef.current += credits;
+          setShuffleCredits(shuffleCreditsRef.current);
+        }
+      },
+      amount,
+    );
+    rewardActionActiveRef.current = true;
+    playSound('tap');
+    try {
+      const result = await ad.watch(grant);
+      if (!mountedRef.current) return;
+      if (result === 'earned') {
+        showFeedback(`+${amount} ${kind} added.`, true);
+      } else if (result === 'unavailable' || result === null) {
+        showFeedback('Rewarded ads are unavailable here.');
+      } else if (result === 'save-failed') {
+        showFeedback('The reward could not be added. Try again.');
+      } else if (result === 'cancelled') {
+        showFeedback('The session ended. No credits were added.');
+      } else {
+        showFeedback('No reward earned. No credits were added.');
+      }
+    } finally {
+      rewardActionActiveRef.current = false;
+    }
+  }, [
+    hintAd.loading,
+    hintAd.pending,
+    hintAd.watch,
+    shuffleAd.loading,
+    shuffleAd.pending,
+    shuffleAd.watch,
+    showFeedback,
+  ]);
+
   const endSelection = useCallback(async (cancelled = false) => {
     const selection = selectedCellsRef.current;
-    if (replacingRef.current || finishedRef.current) return;
+    if (replacingRef.current || finishedRef.current || rewardActionActiveRef.current) return;
     selectedCellsRef.current = [];
     if (!selection.length) {
       setSelectedCells([]);
@@ -331,11 +581,12 @@ export default function EndlessScreen() {
     const session = sessionRef.current;
     if (!session || replacingRef.current || finishedRef.current) return;
     finishedRef.current = true;
+    clearHint();
     selectedCellsRef.current = [];
     setSelectedCells([]);
     setResults(session.end());
     playSound('tap');
-  }, []);
+  }, [clearHint]);
 
   const returnToHome = useCallback(() => {
     playSound('tap');
@@ -400,6 +651,41 @@ export default function EndlessScreen() {
       Find a word in any straight line.
     </Text>
 
+    <View style={[styles.gridActionRow, { width: boardSize }]}>
+      <Pressable
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={`${shuffleCredits} shuffle ${shuffleCredits === 1 ? 'credit' : 'credits'}`}
+        accessibilityState={{ disabled: replacing }}
+        disabled={replacing}
+        testID="endless-shuffle-button"
+        onPress={() => { void shuffleBoard(); }}
+        style={({ pressed }) => [styles.gridUtilityButton, { opacity: replacing ? 0.45 : pressed ? 0.65 : 1 }]}
+      >
+        <Feather name="shuffle" size={16} color={colors.foreground} />
+        <Text style={[styles.gridUtilityCount, { color: colors.foreground }]} testID="endless-shuffle-count">
+          {shuffleCredits}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={`${hintCredits} ${hintCredits === 1 ? 'hint' : 'hints'}`}
+        accessibilityState={{ disabled: replacing || hintedCells.length > 0 }}
+        disabled={replacing || hintedCells.length > 0}
+        testID="endless-hint-button"
+        onPress={useHint}
+        style={({ pressed }) => [styles.gridUtilityButton, {
+          opacity: replacing || hintedCells.length > 0 ? 0.45 : pressed ? 0.65 : 1,
+        }]}
+      >
+        <Feather name="zap" size={16} color={colors.primary} />
+        <Text style={[styles.gridUtilityCount, { color: colors.foreground }]} testID="endless-hint-count">
+          {hintCredits}
+        </Text>
+      </Pressable>
+    </View>
+
     <View style={[styles.gridFrame, {
       width: boardSize,
       borderColor: colors.border,
@@ -408,6 +694,7 @@ export default function EndlessScreen() {
       <EndlessGrid
         grid={grid}
         selectedCells={selectedCells}
+        hintedCells={hintedCells}
         replacing={replacing}
         newlyAdded={newlyAdded}
         gridContentRef={gridContentRef}
@@ -418,24 +705,48 @@ export default function EndlessScreen() {
 
     <View style={styles.feedbackSlot} accessibilityLiveRegion="polite" testID="endless-feedback">
       {replacing
-        ? <Text style={[styles.feedbackText, { color: colors.mutedForeground }]}>Replacing letters…</Text>
+        ? <Text style={[styles.feedbackText, { color: colors.mutedForeground }]}>
+          {shuffling ? 'Shuffling the board…' : 'Replacing letters…'}
+        </Text>
         : feedback && <Text style={[
           styles.feedbackText,
           { color: feedback.accepted ? colors.success : colors.warning },
         ]}>{feedback.text}</Text>}
     </View>
 
-    <SoftButton
-      onPress={endSession}
-      disabled={replacing}
-      accessibilityRole="button"
-      accessibilityLabel="End Endless Hunt session"
-      accessibilityState={{ disabled: replacing }}
-      testID="endless-end-session"
-      style={styles.endButton}
-    >
-      END SESSION
-    </SoftButton>
+    <View style={styles.bottomActions}>
+      <EndlessRewardButton
+        label="Hints+"
+        reward="+3 hints"
+        status={hintAd.status}
+        loading={hintAd.loading}
+        disabled={replacing || hintAd.pending || shuffleAd.pending || hintAd.loading || shuffleAd.loading}
+        testID="endless-hints-reward-button"
+        onPress={() => { void runRewardedCredit('hints'); }}
+        colors={colors}
+      />
+      <SoftButton
+        onPress={endSession}
+        disabled={replacing}
+        accessibilityRole="button"
+        accessibilityLabel="End Endless Hunt session"
+        accessibilityState={{ disabled: replacing }}
+        testID="endless-end-session"
+        style={styles.endButton}
+      >
+        END SESSION
+      </SoftButton>
+      <EndlessRewardButton
+        label="Shuffle+"
+        reward="+1 shuffle"
+        status={shuffleAd.status}
+        loading={shuffleAd.loading}
+        disabled={replacing || hintAd.pending || shuffleAd.pending || hintAd.loading || shuffleAd.loading}
+        testID="endless-shuffle-reward-button"
+        onPress={() => { void runRewardedCredit('shuffle'); }}
+        colors={colors}
+      />
+    </View>
   </Screen>;
 }
 
@@ -452,6 +763,9 @@ const styles = StyleSheet.create({
   latestStat: { flex: 1, minWidth: 90, borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },
   latestWord: { fontFamily: 'Inter_700Bold', fontSize: 15, marginTop: 2 },
   instruction: { fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 6, marginBottom: 4, textAlign: 'center' },
+  gridActionRow: { height: 34, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  gridUtilityButton: { minWidth: 48, minHeight: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  gridUtilityCount: { fontFamily: 'Inter_700Bold', fontSize: 12 },
   gridFrame: { aspectRatio: 1, alignSelf: 'center', borderWidth: 1, borderRadius: 16, overflow: 'hidden', padding: 3 },
   gridContent: { flex: 1 },
   webGridContent: { userSelect: 'none', touchAction: 'none' },
@@ -460,7 +774,11 @@ const styles = StyleSheet.create({
   letter: { fontFamily: 'Inter_700Bold', fontSize: 16 },
   feedbackSlot: { minHeight: 26, alignItems: 'center', justifyContent: 'center' },
   feedbackText: { fontFamily: 'Inter_600SemiBold', fontSize: 12, textAlign: 'center' },
-  endButton: { width: '100%', minHeight: 44, marginTop: 'auto', marginBottom: 2 },
+  bottomActions: { width: '100%', flexDirection: 'row', alignItems: 'stretch', gap: 5, marginTop: 'auto', marginBottom: 2 },
+  creditAction: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 2, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  creditActionTitle: { fontFamily: 'Inter_700Bold', fontSize: 11 },
+  creditActionDetail: { fontFamily: 'Inter_500Medium', fontSize: 9, marginTop: 1 },
+  endButton: { flex: 1.35, minWidth: 0, minHeight: 44, paddingHorizontal: 4, borderRadius: 12, marginBottom: 0 },
   loadingScreen: { alignItems: 'center', justifyContent: 'center', gap: 16 },
   loadingText: { fontFamily: 'Inter_600SemiBold', fontSize: 16 },
   errorText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, textAlign: 'center', marginBottom: 10 },

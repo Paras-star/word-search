@@ -10,7 +10,7 @@ type Interstitial = ReturnType<AdsSdk['InterstitialAd']['createForAdRequest']>;
 type Rewarded = ReturnType<AdsSdk['RewardedAd']['createForAdRequest']>;
 type ConsentInfo = Awaited<ReturnType<AdsSdk['AdsConsent']['getConsentInfo']>>;
 export type WatchResult = 'earned' | 'closed' | 'unavailable' | 'save-failed' | 'cancelled';
-export type RewardPlacement = 'home-coins' | 'puzzle-hints' | 'results-coins';
+export type RewardPlacement = 'home-coins' | 'puzzle-hints' | 'results-coins' | 'endless-hints' | 'endless-shuffle';
 export type InterstitialTransition = {
   signal?: AbortSignal;
   canPresent?: () => boolean;

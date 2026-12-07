@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isRewardedLoading, isRewardedReady, prepareAds, subscribeToAds, watchRewarded } from '@/services/ads';
 
-export type RewardedPlacement = 'home-coins' | 'puzzle-hints' | 'results-coins';
+export type RewardedPlacement = 'home-coins' | 'puzzle-hints' | 'results-coins' | 'endless-hints' | 'endless-shuffle';
 export type RewardedUiStatus = 'idle' | 'pending' | 'earned' | 'closed' | 'unavailable' | 'failed';
 type EarnedHandler = () => void | boolean | Promise<void | boolean>;
 

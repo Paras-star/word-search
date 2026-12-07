@@ -304,6 +304,57 @@ test('hint benefit adds exactly three through existing state without consuming a
   assert.equal(hints, 6);
 });
 
+for (const [placement, amount] of [
+  ['endless-hints', 3],
+  ['endless-shuffle', 1],
+]) {
+  test(`${placement} grants its exact session credit only on earned, once`, async () => {
+    const { ads, created, events } = harness();
+    await ads.prepareAds();
+    const session = {};
+    let activeSession = session;
+    let credits = 0;
+    const grant = benefits().createSessionCreditReward(
+      session,
+      () => activeSession,
+      value => { credits += value; },
+      amount,
+    );
+    const pending = ads.watchRewarded(grant, placement);
+
+    assert.equal(credits, 0);
+    assert.equal(await ads.watchRewarded(grant, placement), 'unavailable');
+    assert.equal(created.rewarded[0].showCalls, 1);
+    created.rewarded[0].emit(events.EARNED_REWARD);
+    created.rewarded[0].emit(events.EARNED_REWARD);
+    created.rewarded[0].emit(events.CLOSED);
+    assert.equal(await pending, 'earned');
+    assert.equal(grant(), false);
+    assert.equal(credits, amount);
+    activeSession = null;
+  });
+
+  test(`${placement} grants nothing if the session ends before earning`, async () => {
+    const { ads, created, events } = harness();
+    await ads.prepareAds();
+    const session = {};
+    let activeSession = session;
+    let credits = 0;
+    const grant = benefits().createSessionCreditReward(
+      session,
+      () => activeSession,
+      value => { credits += value; },
+      amount,
+    );
+    const pending = ads.watchRewarded(grant, placement);
+    activeSession = null;
+    created.rewarded[0].emit(events.EARNED_REWARD);
+    created.rewarded[0].emit(events.CLOSED);
+    assert.equal(await pending, 'cancelled');
+    assert.equal(credits, 0);
+  });
+}
+
 for (const startingHints of [0, 3]) {
   test(`earned hint rewards accumulate from ${startingHints} without overwriting or consuming the balance`, async () => {
     const { ads, created, events } = harness();
@@ -362,7 +413,7 @@ for (const nextPuzzle of [null, 'different-puzzle']) {
   });
 }
 
-for (const placement of ['home-coins', 'puzzle-hints']) {
+for (const placement of ['home-coins', 'puzzle-hints', 'endless-hints', 'endless-shuffle']) {
   test(`${placement} grants nothing when closed without earned or when late earned follows dismissal`, async () => {
     const { ads, created, events } = harness();
     await ads.prepareAds();
@@ -376,17 +427,19 @@ for (const placement of ['home-coins', 'puzzle-hints']) {
   });
 }
 
-for (const option of ['showThrows', 'showRejects']) {
-  test(`rewarded ${option} grants no benefit and reloads`, async () => {
-    const { ads, created } = harness({ [option]: 'rewarded' });
-    await ads.prepareAds();
-    let granted = 0;
-    assert.equal(await ads.watchRewarded(() => { granted++; }, 'home-coins'), 'unavailable');
-    assert.equal(granted, 0);
-    await Promise.resolve();
-    assert.equal(created.rewarded[0].destroyed, true);
-    assert.equal(created.rewarded.length, 2);
-  });
+for (const placement of ['endless-hints', 'endless-shuffle']) {
+  for (const option of ['showThrows', 'showRejects']) {
+    test(`${placement} ${option} grants no benefit and reloads`, async () => {
+      const { ads, created } = harness({ [option]: 'rewarded' });
+      await ads.prepareAds();
+      let granted = 0;
+      assert.equal(await ads.watchRewarded(() => { granted++; }, placement), 'unavailable');
+      assert.equal(granted, 0);
+      await Promise.resolve();
+      assert.equal(created.rewarded[0].destroyed, true);
+      assert.equal(created.rewarded.length, 2);
+    });
+  }
 }
 
 test('an unavailable/loading rewarded ad grants nothing and cannot be presented', async () => {

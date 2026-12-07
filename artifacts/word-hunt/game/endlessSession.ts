@@ -1,5 +1,5 @@
 import { generateEndlessInitialBoard } from './endlessInitialBoard';
-import { findEndlessWords, type EndlessCell } from './endlessWordFinder';
+import { findEndlessWords, type EndlessCell, type FoundEndlessWord } from './endlessWordFinder';
 import type { EndlessReplacementResult } from './endlessReplacementGenerator';
 
 export type EndlessSessionStats = {
@@ -137,6 +137,36 @@ export class EndlessSession {
 
   get isReplacing(): boolean {
     return this.replacing;
+  }
+
+  getRecentWords(limit = 20): ReadonlySet<string> {
+    const safeLimit = Number.isInteger(limit) ? Math.max(0, limit) : 20;
+    if (safeLimit === 0) return new Set();
+    return new Set([...this.discoveredWords].slice(-safeLimit));
+  }
+
+  findHint(
+    dictionary: ReadonlySet<string>,
+    random: () => number = Math.random,
+  ): FoundEndlessWord | null {
+    if (this.endedAt !== null || this.replacing) return null;
+    const candidates = findEndlessWords(this.grid, dictionary, 3)
+      .filter((candidate) => !this.discoveredWords.has(candidate.word));
+    if (!candidates.length) return null;
+
+    const value = random();
+    if (!Number.isFinite(value) || value < 0 || value >= 1) {
+      throw new Error('Random function must return a value from 0 inclusive to 1 exclusive.');
+    }
+    const selected = candidates[Math.floor(value * candidates.length)];
+    return { word: selected.word, cells: selected.cells.map((cell) => ({ ...cell })) };
+  }
+
+  replaceBoard(grid: string[][]): boolean {
+    if (this.endedAt !== null || this.replacing) return false;
+    validateGrid(grid);
+    this.grid = cloneGrid(grid);
+    return true;
   }
 
   async submitSelection(
