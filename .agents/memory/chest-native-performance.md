@@ -59,3 +59,13 @@ atlas was the shared layer capable of exposing those scene pixels during playbac
 Verify all atlas tile transforms and both reward routes in automated tests, then
 record physical Android playback separately before claiming the visual artifact is
 confirmed gone on device.
+
+On 2026-12-07, the user confirmed that both the 700-coin chest and normal
+level-reward chest open without the scene fragment on physical Android, and that
+repeated openings work correctly.
+
+**Why:** The user explicitly confirmed the final visual and repeat-opening behavior
+on a physical device.
+
+**How to apply:** Treat this device confirmation as specific to the current fix and
+both reward flows; it does not replace future device verification for other changes.
