@@ -137,11 +137,13 @@ test('mode preparation covers every existing and future category after onboardin
   assert.doesNotMatch(start.getText(ast), /await|prepareAnimalBackground/);
 });
 
-test('Animals through Buildings and a future category use the identical prepared image and unchanged fitting on first render', async () => {
+test('Animals through Festivals and a future category use the identical prepared image and unchanged fitting on first render', async () => {
   const image = { nativeRefType: 'image' }, api = service(async () => image);
   await api.prepareAnimalBackground();
   assert.equal(categoryIds[0], 'animals');
-  assert.equal(categoryIds.at(-1), 'buildings');
+  assert.equal(categoryIds.length, 26);
+  assert.deepEqual(categoryIds.slice(-4), ['weather', 'school', 'insects', 'festivals']);
+  assert.equal(categoryIds.at(-1), 'festivals');
   assert.ok(!categoryIds.includes(futureCategoryId));
   for (const id of [...categoryIds, futureCategoryId]) {
     const h = gameHarness(api, { category: { id } });

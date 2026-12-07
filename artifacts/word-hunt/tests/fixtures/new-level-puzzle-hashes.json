@@ -81,6 +81,86 @@
       "categoryId": "buildings",
       "seed": "diagnosis:buildings:2",
       "sha256": "57f6b12a92862a47e3e1424ef6e0eaab4fe1b46064639db4d8aafc783aa77c94"
+    },
+    {
+      "categoryId": "weather",
+      "seed": "weather:default",
+      "sha256": "20e330d67eda4cd20c3fabc02b883fb907cea103ebd5cc333460665591c8c55c"
+    },
+    {
+      "categoryId": "weather",
+      "seed": "diagnosis:weather:0",
+      "sha256": "e8dc15cb07928ea6d69df92377b9e78e3b32b49bb8defad63806d96cc0aea271"
+    },
+    {
+      "categoryId": "weather",
+      "seed": "diagnosis:weather:1",
+      "sha256": "7fa606909c080193690794a56425d5f51604782705ebb49607dc6266e86b7471"
+    },
+    {
+      "categoryId": "weather",
+      "seed": "diagnosis:weather:2",
+      "sha256": "831f7a879288baee6427a5905b8795999c9279bf05e080196f4ccbceef27adcb"
+    },
+    {
+      "categoryId": "school",
+      "seed": "school:default",
+      "sha256": "f1a9db59e082c90913df8a663b5a05e443f81407b25ea77d606e442dc5b31b0a"
+    },
+    {
+      "categoryId": "school",
+      "seed": "diagnosis:school:0",
+      "sha256": "99a079b95a44623268a1ea8477a216f0bee4762a9d833b6a8438afde1f14b4f9"
+    },
+    {
+      "categoryId": "school",
+      "seed": "diagnosis:school:1",
+      "sha256": "4d7476f5119d9c4815e65e80e9eda446e9a6c14c3058ab72aaacf13b2529b31a"
+    },
+    {
+      "categoryId": "school",
+      "seed": "diagnosis:school:2",
+      "sha256": "4779240c84d82d7accfdf671fb35ce58ab73c8f97daa2c1723f7efb115788b0c"
+    },
+    {
+      "categoryId": "insects",
+      "seed": "insects:default",
+      "sha256": "e1f55ca71c36c5b56da655df804149f80145059ba6a3a4cc3f20f6688dd17325"
+    },
+    {
+      "categoryId": "insects",
+      "seed": "diagnosis:insects:0",
+      "sha256": "1bef72068e09805841d8f407df0825616d7415b23c7601100e51212edff636f0"
+    },
+    {
+      "categoryId": "insects",
+      "seed": "diagnosis:insects:1",
+      "sha256": "0b06b96d9610bcad4a58d37264eed89a06b60a5ab292a91e7f366495aed2970c"
+    },
+    {
+      "categoryId": "insects",
+      "seed": "diagnosis:insects:2",
+      "sha256": "34035def23b8a2910b6781f373ffaaa3b1b41ff393c6e9c658241b698f1a61d7"
+    },
+    {
+      "categoryId": "festivals",
+      "seed": "festivals:default",
+      "sha256": "7fc37d6b423f936fea910a3776e67bc9291e67b2f4b16407e577b9c4ca92e023"
+    },
+    {
+      "categoryId": "festivals",
+      "seed": "diagnosis:festivals:0",
+      "sha256": "e6f42aec06ac695d75329e5726574e6e43e42d696cad862d00f4d4a4f1b924be"
+    },
+    {
+      "categoryId": "festivals",
+      "seed": "diagnosis:festivals:1",
+      "sha256": "336121da29c42a845688e64199eb4c2856014cfa5a0bd3e4de19ab2cfb53060c"
+    },
+    {
+      "categoryId": "festivals",
+      "seed": "diagnosis:festivals:2",
+      "sha256": "f746eec9027ec6cc049129fff4879766d2f25799d92e8f5e2fdd077f4ed917be"
     }
   ]
 }

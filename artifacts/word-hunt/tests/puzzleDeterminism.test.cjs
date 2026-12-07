@@ -12,14 +12,16 @@ const newLevelFixtures = JSON.parse(fs.readFileSync(
   path.join(root, 'tests/fixtures/new-level-puzzle-hashes.json'), 'utf8'));
 const api = loadModule('game/puzzle.ts');
 
-test('golden fixtures preserve the generator and cover six introductions and all 22 categories', () => {
+test('golden fixtures preserve the generator and cover six introductions and all 26 categories', () => {
   assert.equal(hash(original), fixtures.originalSourceSha256);
   for (let step = 0; step < 6; step++) {
     assert.ok(fixtures.cases.some(input => input.group === `intro-${step}`));
   }
   const { CATEGORIES } = loadModule('data/categories.ts');
-  assert.equal(CATEGORIES.length, 22);
-  const additions = new Set(['mythology', 'kitchen', 'transport', 'buildings']);
+  assert.equal(CATEGORIES.length, 26);
+  const additions = new Set([
+    'mythology', 'kitchen', 'transport', 'buildings', 'weather', 'school', 'insects', 'festivals',
+  ]);
   for (const category of CATEGORIES) {
     const fixtureCount = additions.has(category.id)
       ? newLevelFixtures.cases.filter(input => input.categoryId === category.id).length
@@ -36,7 +38,7 @@ test('golden fixtures preserve the generator and cover six introductions and all
 
 test('new categories match deterministic puzzle hash fixtures across four seeds each', () => {
   const { CATEGORIES } = loadModule('data/categories.ts');
-  assert.equal(newLevelFixtures.cases.length, 16);
+  assert.equal(newLevelFixtures.cases.length, 32);
   for (const input of newLevelFixtures.cases) {
     const category = CATEGORIES.find(item => item.id === input.categoryId);
     assert.ok(category, `Missing category ${input.categoryId}`);

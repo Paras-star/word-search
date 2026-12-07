@@ -29,7 +29,10 @@ const expected = {
   transport: ['BICYCLE', 'SCOOTER', 'MOTORCYCLE', 'BUS', 'TRAM', 'SUBWAY', 'HELICOPTER', 'AIRPLANE', 'GLIDER', 'FERRY', 'YACHT', 'CANOE', 'TRACTOR', 'AMBULANCE', 'LOCOMOTIVE', 'RICKSHAW'],
   buildings: ['CASTLE', 'MUSEUM', 'LIBRARY', 'HOSPITAL', 'STADIUM', 'TEMPLE', 'MOSQUE', 'CHURCH', 'PALACE', 'LIGHTHOUSE', 'FACTORY', 'AIRPORT', 'STATION', 'THEATRE', 'MONUMENT', 'AQUARIUM'],
 };
-const original = CATEGORIES.filter(category => !Object.hasOwn(expected, category.id));
+const introducedCategoryIds = new Set([
+  ...Object.keys(expected), 'weather', 'school', 'insects', 'festivals',
+]);
+const original = CATEGORIES.filter(category => !introducedCategoryIds.has(category.id));
 
 function screenDeclaration(name, bindings) {
   const ast = ts.createSourceFile('game.tsx', read('app/game.tsx'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -47,10 +50,11 @@ function screenDeclaration(name, bindings) {
 }
 
 test('new categories follow Workshop in exact order with 16 exact, unique targets each', () => {
-  assert.equal(CATEGORIES.length, 22);
-  assert.equal(new Set(CATEGORIES.map(category => category.id)).size, 22);
-  assert.deepEqual(CATEGORIES.slice(-7).map(category => category.id),
-    ['human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport', 'buildings']);
+  assert.equal(CATEGORIES.length, 26);
+  assert.equal(new Set(CATEGORIES.map(category => category.id)).size, 26);
+  assert.deepEqual(CATEGORIES.slice(-11).map(category => category.id),
+    ['human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport',
+      'buildings', 'weather', 'school', 'insects', 'festivals']);
   assert.equal(getCategory('food').emoji, '🥗');
   assert.equal(getCategory('emotions').name, 'Emotions');
   assert.equal(getCategory('workshop').name, 'Workshop');
@@ -169,11 +173,14 @@ test('the actual hint handler highlights Tape Measure as one complete target and
 });
 
 test('saved category IDs unlock all levels in order without altering earlier progression', () => {
-  const levelIds = ['human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport', 'buildings'];
+  const levelIds = [
+    'human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport',
+    'buildings', 'weather', 'school', 'insects', 'festivals',
+  ];
   assert.equal(nextCategoryId('human-anatomy', CATEGORIES), 'emotions');
   assert.equal(nextCategoryId('emotions', CATEGORIES), 'workshop');
   assert.deepEqual(levelIds.slice(0, -1).map(id => nextCategoryId(id, CATEGORIES)), levelIds.slice(1));
-  assert.equal(nextCategoryId('buildings', CATEGORIES), undefined);
+  assert.equal(nextCategoryId('buildings', CATEGORIES), 'weather');
   for (let index = 1; index < levelIds.length; index++) {
     const categoryIndex = CATEGORIES.findIndex(category => category.id === levelIds[index]);
     assert.equal(isCategoryUnlocked(categoryIndex, levelIds.slice(0, index - 1), CATEGORIES), false);
@@ -185,8 +192,8 @@ test('saved category IDs unlock all levels in order without altering earlier pro
   }
   // The same ID-based rule continues to work if another category is added later.
   const extended = [...CATEGORIES, { id: 'future-category' }];
-  assert.equal(nextCategoryId('buildings', extended), 'future-category');
-  assert.equal(isCategoryUnlocked(extended.length - 1, ['buildings'], extended), true);
+  assert.equal(nextCategoryId('festivals', extended), 'future-category');
+  assert.equal(isCategoryUnlocked(extended.length - 1, ['festivals'], extended), true);
 });
 
 test('all 16-word levels use the expanded word-list layout without changing other levels', () => {
