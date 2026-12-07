@@ -14,8 +14,7 @@ test('Endless Hunt is independently reachable and registered as its own route', 
 
   assert.match(home, /testID="endless-home-button"/);
   assert.match(home, /router\.push\('\/endless'\)/);
-  assert.match(mode, /testID="endless-mode-button"/);
-  assert.match(mode, /router\.replace\('\/endless'\)/);
+  assert.doesNotMatch(mode, /endless|\/endless/i);
   assert.match(layout, /<Stack\.Screen name="endless"\s*\/>/);
   assert.doesNotMatch(route, /useLocalSearchParams|categoryId|GameProvider|awardCoins|completeLevel/);
   assert.match(route, /createInitialEndlessSession\(ENDLESS_DICTIONARY\)/);
@@ -24,12 +23,17 @@ test('Endless Hunt is independently reachable and registered as its own route', 
   assert.match(route, /testID="endless-grid"/);
 });
 
-test('the session route includes ending, feedback, replacement locking, and results navigation', () => {
+test('the session route guards completion and always returns directly to Home', () => {
   const route = read('app/endless.tsx');
   assert.match(route, /testID="endless-end-session"/);
   assert.match(route, /testID="endless-feedback"/);
   assert.match(route, /disabled=\{replacing\}/);
-  assert.match(route, /BACK TO MODES/);
-  assert.match(route, /router\.replace\('\/mode'\)/);
+  assert.match(route, /finishedRef\.current = true;[\s\S]*setResults\(session\.end\(\)\)/);
+  assert.match(route, /const returnToHome = useCallback/);
+  assert.ok(route.includes(`router.replace('/')`));
+  assert.match(route, /accessibilityLabel="Back to Home"/);
+  assert.match(route, /onPress=\{returnToHome\}/);
+  assert.match(route, /<EndlessCompletion result=\{results\} onHome=\{returnToHome\} \/>/);
+  assert.doesNotMatch(route, /router\.replace\('\/mode'\)|BACK TO MODES|HUNT COMPLETE/);
   assert.doesNotMatch(route, /useRewardedAd|createCoinReward|awardCoins|countdown|timeLeft/);
 });

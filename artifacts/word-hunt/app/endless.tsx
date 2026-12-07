@@ -15,6 +15,7 @@ import { Feather } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, SoftButton } from '@/components/GameUI';
+import EndlessCompletion from '@/components/EndlessCompletion';
 import { useColors } from '@/hooks/useColors';
 import { ENDLESS_DICTIONARY } from '@/game/endlessDictionary';
 import {
@@ -34,12 +35,6 @@ const BOARD_SIZE = 8;
 
 function cellKey(cell: EndlessCell): string {
   return `${cell.row}-${cell.col}`;
-}
-
-function formatDuration(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return `${minutes}:${String(remainder).padStart(2, '0')}`;
 }
 
 const GridCell = memo(function GridCell({
@@ -342,31 +337,13 @@ export default function EndlessScreen() {
     playSound('tap');
   }, []);
 
-  const returnToModes = useCallback(() => {
+  const returnToHome = useCallback(() => {
     playSound('tap');
-    router.replace('/mode');
+    router.replace('/');
   }, [router]);
 
   if (results) {
-    return <Screen style={{ ...styles.screen, paddingTop: topInset, paddingBottom: bottomInset + 12 }}>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="endless-background">
-        <Image source={BACKGROUND} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} accessible={false} />
-      </View>
-      <View style={styles.resultContent} testID="endless-results">
-        <View style={[styles.resultIcon, { backgroundColor: colors.accent }]}><Feather name="award" size={34} color={colors.primary} /></View>
-        <Text style={[styles.resultTitle, { color: colors.foreground }]}>HUNT COMPLETE</Text>
-        <Text style={[styles.resultSubtitle, { color: colors.mutedForeground }]}>Your Endless Hunt session</Text>
-        <View style={[styles.resultCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <ResultRow label="Final score" value={String(results.stats.score)} colors={colors} />
-          <ResultRow label="Words discovered" value={String(results.stats.wordsDiscovered)} colors={colors} />
-          <ResultRow label="Longest word" value={results.stats.longestWord || '—'} colors={colors} />
-          <ResultRow label="Session duration" value={formatDuration(results.durationSeconds)} colors={colors} />
-        </View>
-        <SoftButton onPress={returnToModes} style={styles.returnButton} testID="endless-return-to-modes">
-          BACK TO MODES
-        </SoftButton>
-      </View>
-    </Screen>;
+    return <EndlessCompletion result={results} onHome={returnToHome} />;
   }
 
   if (!ready) {
@@ -377,7 +354,7 @@ export default function EndlessScreen() {
       {setupError
         ? <>
           <Text style={[styles.errorText, { color: colors.foreground }]}>{setupError}</Text>
-          <SoftButton onPress={() => router.replace('/mode')}>BACK TO MODES</SoftButton>
+          <SoftButton onPress={returnToHome}>HOME</SoftButton>
         </>
         : <Text style={[styles.loadingText, { color: colors.foreground }]}>Preparing your board…</Text>}
     </Screen>;
@@ -390,9 +367,9 @@ export default function EndlessScreen() {
     <View style={styles.header}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Back to modes"
+        accessibilityLabel="Back to Home"
         testID="endless-back-button"
-        onPress={returnToModes}
+        onPress={returnToHome}
         style={({ pressed }) => [styles.backButton, { opacity: pressed ? 0.65 : 1 }]}
       >
         <Feather name="arrow-left" size={22} color={colors.foreground} />
@@ -462,21 +439,6 @@ export default function EndlessScreen() {
   </Screen>;
 }
 
-function ResultRow({
-  label,
-  value,
-  colors,
-}: {
-  label: string;
-  value: string;
-  colors: ReturnType<typeof useColors>;
-}) {
-  return <View style={styles.resultRow}>
-    <Text style={[styles.resultLabel, { color: colors.mutedForeground }]}>{label}</Text>
-    <Text style={[styles.resultValue, { color: colors.foreground }]}>{value}</Text>
-  </View>;
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 16 },
   header: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -502,13 +464,4 @@ const styles = StyleSheet.create({
   loadingScreen: { alignItems: 'center', justifyContent: 'center', gap: 16 },
   loadingText: { fontFamily: 'Inter_600SemiBold', fontSize: 16 },
   errorText: { fontFamily: 'Inter_600SemiBold', fontSize: 16, textAlign: 'center', marginBottom: 10 },
-  resultContent: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  resultIcon: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
-  resultTitle: { fontFamily: 'Inter_700Bold', fontSize: 24, letterSpacing: 1 },
-  resultSubtitle: { fontFamily: 'Inter_500Medium', fontSize: 14, marginTop: -10 },
-  resultCard: { width: '100%', maxWidth: 420, borderWidth: 1, borderRadius: 18, padding: 18, gap: 16, marginTop: 6 },
-  resultRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  resultLabel: { fontFamily: 'Inter_500Medium', fontSize: 14 },
-  resultValue: { fontFamily: 'Inter_700Bold', fontSize: 16, textAlign: 'right' },
-  returnButton: { width: '100%', maxWidth: 420, marginTop: 8 },
 });

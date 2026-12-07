@@ -59,12 +59,13 @@ function harness({ categoryId = 'animals', completedLevels = catalog.CATEGORIES.
   return { tree, routes, sounds, preparations };
 }
 
-test('category Mode Selection keeps both supplied modes and adds an accessible Endless Hunt option', () => {
+test('category Mode Selection shows only the two supplied modes', () => {
   const { tree } = harness();
   const nodes = all(tree);
   assert.equal(nodes.filter(n => n.type === 'Image').length, 3);
-  assert.equal(nodes.filter(n => n.type === 'Pressable').length, 3);
+  assert.equal(nodes.filter(n => n.type === 'Pressable').length, 2);
   assert.ok(nodes.every(n => !Object.values(n.props).some(v => typeof v === 'string' && /PLAY CLASSIC|Pick your pace|Every hunt/.test(v))));
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'app/mode.tsx'), 'utf8'), /endless/i);
   const bg = find(tree, 'mode-selection-background');
   assert.equal(bg.props.pointerEvents, 'none');
   assert.equal(bg.props.children.props.contentFit, 'cover');
@@ -77,10 +78,6 @@ test('category Mode Selection keeps both supplied modes and adds an accessible E
     assert.equal(button.props.children.props.contentPosition, 'center');
     assert.deepEqual(button.props.children.props.style, { width: '100%', height: '100%' });
   }
-  const endless = find(tree, 'endless-mode-button');
-  assert.equal(endless.props.accessibilityRole, 'button');
-  assert.equal(endless.props.accessibilityLabel, 'Play Endless Hunt');
-  assert.equal(typeof endless.props.onPress, 'function');
 });
 
 test('every normal category and a future category preserve route, mode, timestamp seed and one tap sound', () => {
@@ -97,29 +94,17 @@ test('every normal category and a future category preserve route, mode, timestam
         assert.deepEqual(h.sounds, ['tap']);
         assert.equal(h.preparations, 1);
       }
-      const endless = harness({ categoryId: category.id });
-      find(endless.tree, 'endless-mode-button').props.onPress();
-      assert.deepEqual(endless.routes, ['/endless']);
-      assert.deepEqual(endless.sounds, ['tap']);
-      assert.equal(endless.preparations, 1);
     }
   } finally {
     catalog.CATEGORIES.pop();
   }
 });
 
-test('category-free Mode Selection opens Endless Hunt directly or returns to category selection', () => {
+test('category-free Mode Selection redirects to category selection', () => {
   const h = harness({ categoryId: null });
-  assert.equal(find(h.tree, 'mode-selection').props.testID, 'mode-selection');
-  assert.equal(find(h.tree, 'endless-mode-button').props.accessibilityLabel, 'Play Endless Hunt');
-  find(h.tree, 'endless-mode-button').props.onPress();
-  assert.deepEqual(h.routes, ['/endless']);
-  assert.deepEqual(h.sounds, ['tap']);
-
-  const categories = harness({ categoryId: null });
-  find(categories.tree, 'choose-category-button').props.onPress();
-  assert.deepEqual(categories.routes, ['/categories']);
-  assert.deepEqual(categories.sounds, ['tap']);
+  assert.equal(h.tree.type, 'Redirect');
+  assert.equal(h.tree.props.href, '/categories');
+  assert.deepEqual(h.routes, []);
 });
 
 test('hydration, all six onboarding redirects and locked/unknown category guards remain intact', () => {
@@ -153,11 +138,15 @@ test('both requested sizes and shorter devices keep centered, equal-width button
       assert.equal(classic.aspectRatio, 786 / 273);
       assert.equal(time.aspectRatio, 788 / 309);
       assert.ok(classic.width <= width - 40);
-      const endless = Object.assign({}, ...find(tree, 'endless-mode-button').props.style({ pressed: false }));
-      const totalHeight = classic.width / classic.aspectRatio + time.width / time.aspectRatio
-        + endless.height + style.gap * 2;
+      const top = os === 'web' ? 67 : 24;
+      const bottom = os === 'web' ? 34 : 16;
+      const originalWidth = Math.max(1, Math.min(480, width - 40,
+        (height - top - bottom - 56) / (1 / (786 / 273) + 1 / (788 / 309))));
+      assert.equal(classic.width, originalWidth);
+      assert.equal(style.gap, 24);
+      const totalHeight = classic.width / classic.aspectRatio + time.width / time.aspectRatio + style.gap;
       assert.ok(totalHeight <= height - style.paddingTop - style.paddingBottom,
-        `${width} × ${height}, ${os}: all mode choices fit inside safe bounds`);
+        `${width} × ${height}, ${os}: Classic and Time fit inside safe bounds`);
     }
   }
 });

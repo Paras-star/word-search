@@ -6,13 +6,15 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const homeSource = fs.readFileSync(path.join(root, 'app/index.tsx'), 'utf8');
 
-test('Home orders Play, Endless Hunt, then Collection with centered even spacing', () => {
+test('Home orders Play, Endless Hunt, then Collection with reduced even spacing', () => {
   const play = homeSource.indexOf('testID="play-button"');
   const endless = homeSource.indexOf('testID="endless-home-button"');
   const collection = homeSource.indexOf('testID="collection-button"');
 
   assert.ok(play >= 0 && play < endless && endless < collection);
   assert.match(homeSource, /actions: \{ gap: 12 \}/);
+  assert.match(homeSource, /mainButtons: \{ alignItems: 'center', gap: 12 \}/);
+  assert.match(homeSource, /gap: onboardingStep >= 6 \? 8 : 12/);
   assert.match(homeSource, /imageButton: \{ alignSelf: 'center'/);
 });
 
