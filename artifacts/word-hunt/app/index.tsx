@@ -23,6 +23,8 @@ export default function HomeScreen() {
   const { width, height } = useWindowDimensions();
   const buttonWidth = Math.max(160, Math.min(width - 40, 340, (height * 0.09) * (866 / 288)));
   const buttonHeight = Math.max(53, buttonWidth * (288 / 866));
+  const collectionButtonWidth = buttonWidth * 0.92;
+  const collectionButtonHeight = buttonHeight * 0.92;
   const { coins, hydrated, onboardingStep, awardCoins } = useGame();
   const coinAd = useRewardedAd('home-coins');
   const [privacyOptionsAvailable, setPrivacyOptionsAvailable] = useState(canOpenPrivacyOptions);
@@ -108,18 +110,18 @@ export default function HomeScreen() {
       <Pressable onPress={() => { playSound('tap'); play(); }} accessibilityRole="button" accessibilityLabel="PLAY" testID="play-button" style={({ pressed }) => [styles.imageButton, { opacity: pressed ? 0.86 : 1 }]}>
         <Image source={require('../assets/images/home/play-button.png')} style={{ width: buttonWidth, height: buttonHeight }} resizeMode="contain" />
       </Pressable>
-      <Pressable onPress={() => { playSound('tap'); router.push('/collection'); }} accessibilityRole="button" accessibilityLabel="COLLECTION" testID="collection-button" style={({ pressed }) => [styles.imageButton, { opacity: pressed ? 0.75 : 1 }]}>
-        <Image source={require('../assets/images/home/collection-button.png')} style={{ width: buttonWidth, height: buttonHeight }} resizeMode="contain" />
-      </Pressable>
       {onboardingStep >= 6 && <Pressable
         onPress={() => { playSound('tap'); router.push('/endless'); }}
         accessibilityRole="button"
         accessibilityLabel="ENDLESS HUNT"
         testID="endless-home-button"
-        style={({ pressed }) => [styles.endlessHomeButton, { width: buttonWidth, opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [styles.imageButton, { opacity: pressed ? 0.8 : 1 }]}
       >
-        <Text style={styles.endlessHomeText}>ENDLESS HUNT</Text>
+        <Image source={require('../assets/images/home/Endless Hunt.png')} style={{ width: buttonWidth, height: buttonHeight }} resizeMode="contain" />
       </Pressable>}
+      <Pressable onPress={() => { playSound('tap'); router.push('/collection'); }} accessibilityRole="button" accessibilityLabel="COLLECTION" testID="collection-button" style={({ pressed }) => [styles.imageButton, { opacity: pressed ? 0.75 : 1 }]}>
+        <Image source={require('../assets/images/home/collection-button.png')} style={{ width: collectionButtonWidth, height: collectionButtonHeight }} resizeMode="contain" />
+      </Pressable>
       {privacyOptionsAvailable && <Pressable
         accessibilityRole="button"
         accessibilityLabel="Privacy choices"
@@ -199,8 +201,6 @@ const styles = StyleSheet.create({
   spacer: { flex: 1 },
   actions: { gap: 12 },
   imageButton: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  endlessHomeButton: { alignSelf: 'center', minHeight: 42, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: homeColors.tealBorder, borderRadius: 14, backgroundColor: homeColors.tile },
-  endlessHomeText: { color: homeColors.teal, fontFamily: 'Inter_700Bold', fontSize: 13, letterSpacing: 0.6 },
   privacyButton: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   privacyText: { color: homeColors.softInk, fontFamily: 'Inter_600SemiBold', fontSize: 12 },
 });
