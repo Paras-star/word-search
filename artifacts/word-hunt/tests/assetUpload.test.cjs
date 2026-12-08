@@ -36,7 +36,9 @@ function runtimeAssets() {
     if (typeof value === 'string' && value.startsWith('./')) {
       const target = path.resolve(app, value);
       assert.ok(fs.existsSync(target), `Missing configured asset: ${value}`);
-      assets.add(path.relative(workspace, target).split(path.sep).join('/'));
+      if (/\.(?:png|jpe?g|webp|mp3|wav|m4a|aac|ttf|otf|mp4)$/i.test(value)) {
+        assets.add(path.relative(workspace, target).split(path.sep).join('/'));
+      }
     } else if (value && typeof value === 'object') {
       Object.values(value).forEach(configurationAssets);
     }

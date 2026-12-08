@@ -364,8 +364,8 @@ const protectedGroups = {
   // freezes the original input, timer, completion, hint, and generation logic.
   gameplay: [['game', 'app/game.tsx'], '5140ed6209e0caf3e0ea16b253f7a38ab45db126973ca1ea157cde56292322a6'],
   // Retains the authorized Continue-only interstitial transition/cancellation API.
-  // Normalize the approved versionCode and exact Endless placement additions below;
-  // all other ad-service and configuration bytes remain hash-protected.
+  // Normalize only the approved Android release-build plugins, versionCode and
+  // exact Endless placement additions below; all other config bytes stay protected.
   // Behavioral safeguards are covered in ads.test.cjs.
   adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts', 'app.json'], '5c1a9e877357d40723d78301ffa767db08a1493e8136a31d7f87efdddb012a4c'],
   // Authorized Information & Support addition to the existing settings modal.
@@ -396,8 +396,30 @@ for (const [name, [paths, expected]] of Object.entries(protectedGroups)) {
         bytes = Buffer.from(bytes.toString().replace(/  \/\/ BEGIN collection expansion[^\n]*\n[\s\S]*?  \/\/ END collection expansion\n/, ''));
       }
       if (relative === 'app.json') {
-        assert.equal(JSON.parse(bytes.toString()).expo.android.versionCode, 9);
-        bytes = Buffer.from(bytes.toString().replace('"versionCode": 9', '"versionCode": 7'));
+        const source = bytes.toString();
+        const config = JSON.parse(source);
+        assert.equal(config.expo.android.versionCode, 9);
+        const approvedBuildPlugins =
+          '      [\n' +
+          '        "expo-build-properties",\n' +
+          '        {\n' +
+          '          "android": {\n' +
+          '            "enableMinifyInReleaseBuilds": true,\n' +
+          '            "enableShrinkResourcesInReleaseBuilds": true\n' +
+          '          }\n' +
+          '        }\n' +
+          '      ],\n' +
+          '      "./plugins/withAndroidReleaseBuildConfig.js",\n';
+        assert.equal(
+          source.split(approvedBuildPlugins).length - 1,
+          1,
+          'app.json must contain only the exact approved R8 config plugins',
+        );
+        bytes = Buffer.from(
+          source
+            .replace(approvedBuildPlugins, '')
+            .replace('"versionCode": 9', '"versionCode": 7'),
+        );
       }
       if (relative === 'services/ads.ts' || relative === 'services/ads.native.ts') {
         const source = bytes.toString();

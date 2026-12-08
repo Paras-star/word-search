@@ -40,11 +40,9 @@ export default function HomeScreen() {
   }, [hydrated]));
   useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'android') return;
-    // Modern Android is already edge-to-edge; these also enable transparency
-    // on older hosts. Restore the previous bars when Home loses focus.
+    // Edge-to-edge and safe-area insets are configured by the app. Only set
+    // icon contrast here; Android 15 ignores the old color/translucency props.
     const entry = StatusBar.pushStackEntry({
-      translucent: true,
-      backgroundColor: 'transparent',
       barStyle: 'dark-content',
     });
     return () => StatusBar.popStackEntry(entry);

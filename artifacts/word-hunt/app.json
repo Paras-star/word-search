@@ -27,6 +27,16 @@
     "plugins": [
       "expo-router",
       [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "./plugins/withAndroidReleaseBuildConfig.js",
+      [
         "react-native-google-mobile-ads",
         {
           "androidAppId": "ca-app-pub-9827389269181842~4120089237",
