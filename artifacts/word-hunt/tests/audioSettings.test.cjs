@@ -189,6 +189,11 @@ test('Home opens only the settings modal, keeps navigation intact, and close pla
   assert.match(home, /router\.push\('\/daily'\)/);
   assert.match(home, /router\.push\('\/categories'\)/);
   assert.match(home, /router\.push\('\/collection'\)/);
+  assert.match(modal, /<Modal visible=\{visible\} transparent animationType="fade" onRequestClose=\{onClose\}>/);
+  assert.doesNotMatch(modal, /\bstatusBarTranslucent\b/);
+  assert.match(modal, /<Pressable style=\{StyleSheet\.absoluteFill\} onPress=\{onClose\}/);
+  assert.match(modal, /backgroundColor: 'rgba\(21,61,72,0\.45\)'/);
+  assert.match(modal, /justifyContent: 'center', alignItems: 'center', padding: 20/);
   assert.match(modal, /onRequestClose=\{onClose\}/);
   assert.match(modal, /SoftButton onPress=\{onClose\} suppressClickSound/);
   assert.match(modal, /setAudioVolume\('musicVolume', v\)/);

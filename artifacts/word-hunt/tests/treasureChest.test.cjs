@@ -368,9 +368,9 @@ const protectedGroups = {
   // exact Endless placement additions below; all other config bytes stay protected.
   // Behavioral safeguards are covered in ads.test.cjs.
   adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts', 'app.json'], '5c1a9e877357d40723d78301ffa767db08a1493e8136a31d7f87efdddb012a4c'],
-  // Authorized Information & Support addition to the existing settings modal.
-  // Audio services, persistence, hook, and volume slider remain unchanged.
-  audioSettings: [['services/audio.ts', 'services/audioSettings.ts', 'services/dumplingAudio.ts', 'hooks/useAudioSettings.ts', 'components/AudioSettingsModal.tsx', 'components/VolumeSlider.tsx'], '4338dc22b6e766e22104ed3a89ae8edf59503673acee68b415eaa22e4199ebc8'],
+  // Authorized settings modal change removes the deprecated Android
+  // statusBarTranslucent prop; audio services and controls remain unchanged.
+  audioSettings: [['services/audio.ts', 'services/audioSettings.ts', 'services/dumplingAudio.ts', 'hooks/useAudioSettings.ts', 'components/AudioSettingsModal.tsx', 'components/VolumeSlider.tsx'], 'd89e5707de58f34b2db8eb921f85e97c61f66e5da5231791875209f75568e77d'],
 };
 function walk(relative) {
   return fs.statSync(path.join(root, relative)).isDirectory()

@@ -9,7 +9,7 @@ import { INFORMATION_LINKS, openInformationLink } from '@/services/informationLi
 
 export function AudioSettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { musicVolume, soundEffectsVolume, hydrated, saving, error } = useAudioSettings();
-  return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+  return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss settings" />
       <View style={styles.card} accessibilityViewIsModal>
