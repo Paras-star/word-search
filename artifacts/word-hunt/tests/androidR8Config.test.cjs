@@ -6,10 +6,21 @@ const test = require('node:test');
 const appConfig = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'app.json'), 'utf8'),
 ).expo;
+const easConfig = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '..', 'eas.json'), 'utf8'),
+);
 const {
   addMaterialEdgeToEdgeFix,
   useOptimizedProguardFile,
 } = require('../plugins/withAndroidReleaseBuildConfig');
+
+test('preserves app versions and retains the Android R8 mapping file', () => {
+  assert.equal(appConfig.version, '2.0.0');
+  assert.equal(appConfig.android.versionCode, 10);
+  assert.deepEqual(easConfig.build.production.buildArtifactPaths, [
+    'android/app/build/outputs/mapping/release/mapping.txt',
+  ]);
+});
 
 test('enables minification and resource shrinking through Expo configuration', () => {
   const buildProperties = appConfig.plugins.find(
