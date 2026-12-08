@@ -398,7 +398,7 @@ for (const [name, [paths, expected]] of Object.entries(protectedGroups)) {
       if (relative === 'app.json') {
         const source = bytes.toString();
         const config = JSON.parse(source);
-        assert.equal(config.expo.android.versionCode, 9);
+        assert.equal(config.expo.android.versionCode, 10);
         const approvedBuildPlugins =
           '      [\n' +
           '        "expo-build-properties",\n' +
@@ -418,7 +418,7 @@ for (const [name, [paths, expected]] of Object.entries(protectedGroups)) {
         bytes = Buffer.from(
           source
             .replace(approvedBuildPlugins, '')
-            .replace('"versionCode": 9', '"versionCode": 7'),
+            .replace('"versionCode": 10', '"versionCode": 7'),
         );
       }
       if (relative === 'services/ads.ts' || relative === 'services/ads.native.ts') {
