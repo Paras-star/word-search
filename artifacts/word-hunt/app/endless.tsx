@@ -4,6 +4,7 @@ import {
   PanResponder,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -30,6 +31,7 @@ import { generateEndlessReplacement } from '@/game/endlessReplacementGenerator';
 import { generateEndlessShuffleBoard } from '@/game/endlessShuffle';
 import type { EndlessCell } from '@/game/endlessWordFinder';
 import { gridCellFromPoint, lineCells, type GridBounds } from '@/game/puzzle';
+import { responsiveGridSize } from '@/game/responsiveGridLayout';
 import { playSound } from '@/services/audio';
 import { createSessionCreditReward } from '@/services/rewardedBenefits';
 import type { RewardedUiStatus } from '@/hooks/useRewardedAd';
@@ -39,6 +41,20 @@ const BOARD_SIZE = 8;
 const INITIAL_HINT_CREDITS = 3;
 const INITIAL_SHUFFLE_CREDITS = 1;
 const HINT_PREVIEW_MS = 1800;
+const ENDLESS_HEADER_HEIGHT = 44;
+const ENDLESS_BOTTOM_PADDING = 10;
+
+function WebScrollableContent({ children, onScroll }: { children: React.ReactNode; onScroll: () => void }) {
+  return Platform.OS === 'web'
+    ? <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={{ flexGrow: 1 }}
+      showsVerticalScrollIndicator
+      scrollEventThrottle={16}
+      onScroll={onScroll}
+    >{children}</ScrollView>
+    : <>{children}</>;
+}
 
 function cellKey(cell: EndlessCell): string {
   return `${cell.row}-${cell.col}`;
@@ -222,11 +238,18 @@ export default function EndlessScreen() {
   const { width, height } = useWindowDimensions();
   const topInset = Platform.OS === 'web' ? Math.max(67, insets.top) : insets.top;
   const bottomInset = Platform.OS === 'web' ? Math.max(34, insets.bottom) : insets.bottom;
-  const boardSize = Math.max(0, Math.min(
-    width - 32,
-    400,
-    height - topInset - bottomInset - (width > height ? 232 : 266),
-  ));
+  const boardSize = responsiveGridSize({
+    width,
+    height,
+    top: topInset,
+    bottom: bottomInset,
+    horizontalPadding: 32,
+    maxWidth: 400,
+    heightReserve: width > height ? 232 : 266,
+    webMaxHeight: height - topInset - bottomInset - ENDLESS_HEADER_HEIGHT - ENDLESS_BOTTOM_PADDING,
+    gridSize: BOARD_SIZE,
+    isWeb: Platform.OS === 'web',
+  });
 
   const [ready, setReady] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
@@ -629,6 +652,7 @@ export default function EndlessScreen() {
       <View style={styles.headerSpacer} />
     </View>
 
+    <WebScrollableContent onScroll={refreshGridBounds}>
     <View style={styles.metaRow}>
       <View style={styles.stat}>
         <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>SCORE</Text>
@@ -651,7 +675,7 @@ export default function EndlessScreen() {
       Find a word in any straight line.
     </Text>
 
-    <View style={[styles.gridActionRow, { width: boardSize }]}>
+    <View style={[styles.gridActionRow, Platform.OS === 'web' ? styles.webNoShrink : undefined, { width: boardSize }]}>
       <Pressable
         accessible
         accessibilityRole="button"
@@ -686,7 +710,7 @@ export default function EndlessScreen() {
       </Pressable>
     </View>
 
-    <View style={[styles.gridFrame, {
+    <View style={[styles.gridFrame, Platform.OS === 'web' ? styles.webNoShrink : undefined, {
       width: boardSize,
       borderColor: colors.border,
       backgroundColor: colors.card,
@@ -747,11 +771,13 @@ export default function EndlessScreen() {
         colors={colors}
       />
     </View>
+    </WebScrollableContent>
   </Screen>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingHorizontal: 16 },
+  webNoShrink: { flexShrink: 0 },
   header: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   backButton: { width: 42, height: 42, alignItems: 'flex-start', justifyContent: 'center' },
   headerSpacer: { width: 42 },

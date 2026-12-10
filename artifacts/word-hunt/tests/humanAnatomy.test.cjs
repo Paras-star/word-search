@@ -18,6 +18,7 @@ function load(relative, requireMock = () => { throw new Error('Unexpected runtim
 const { CATEGORIES, getCategory } = load('data/categories.ts');
 const { generatePuzzle, getGridSize, lineCells, lettersFor } = load('game/puzzle.ts');
 const { getPuzzleCategory } = load('game/puzzleConfig.ts');
+const { responsiveGridSize } = load('game/responsiveGridLayout.ts');
 const { isCategoryUnlocked, nextCategoryId } = load('game/progression.ts');
 const anatomy = getCategory('human-anatomy');
 const expectedWords = [
@@ -171,10 +172,13 @@ test('Anatomy and the new categories use the expanded target layout; old level d
   visit(ast);
   assert.equal(declarations.length, 3);
   const js = ts.transpileModule(declarations.join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
-  function layout(categoryId, onboarding, daily, height = 667) {
+  function layout(categoryId, onboarding, daily, height = 667, gridSize = 10) {
     return new Function('categoryId', 'onboarding', 'daily', 'getCategory', 'width', 'height', 'top', 'bottom',
-      'GAME_PADDING', 'BOARD_MAX_WIDTH', 'NON_BOARD_HEIGHT', `${js};return {expandedWordCount, extraWordHeight, boardSize};`)(
+      'GAME_PADDING', 'BOARD_MAX_WIDTH', 'NON_BOARD_HEIGHT', 'GAME_HEADER_HEIGHT', 'GAME_BOTTOM_PADDING',
+      'puzzle', 'Platform', 'responsiveGridSize',
+      `${js};return {expandedWordCount, extraWordHeight, boardSize};`)(
       categoryId, onboarding, daily, getCategory, 375, height, 24, 20, 16, 380, 350,
+      64, 14, { size: gridSize }, { OS: 'native' }, responsiveGridSize,
     );
   }
   assert.deepEqual(layout(anatomy.id), { expandedWordCount: 16, extraWordHeight: 87, boardSize: 186 });
@@ -186,4 +190,38 @@ test('Anatomy and the new categories use the expanded target layout; old level d
   assert.deepEqual(layout(anatomy.id, { words: ['MAP', 'KEY', 'BAG', 'CUP', 'BED'] }), {
     expandedWordCount: 5, extraWordHeight: 0, boardSize: 225,
   });
+});
+
+test('web puzzle and Endless grids keep usable cells at short viewports', () => {
+  const sizes = [
+    { name: '1280x800', width: 1280, height: 800 },
+    { name: '1280x720', width: 1280, height: 720 },
+    { name: '800x600', width: 800, height: 600 },
+    { name: '1024x440', width: 1024, height: 440 },
+    { name: '390x844', width: 390, height: 844 },
+    { name: '360x640', width: 360, height: 640 },
+    { name: '844x390', width: 844, height: 390 },
+  ];
+  const gameExpected = [380, 370, 250, 362, 358, 290, 312];
+  for (let i = 0; i < sizes.length; i++) {
+    const { width, height, name } = sizes[i];
+    assert.equal(responsiveGridSize({
+      width, height, top: 0, bottom: 0, horizontalPadding: 32, maxWidth: 380,
+      heightReserve: 350, webMaxHeight: height - 78, gridSize: 10, isWeb: true,
+    }), gameExpected[i], `game grid size at ${name}`);
+  }
+  assert.equal(responsiveGridSize({
+    width: 1024, height: 440, top: 0, bottom: 0, horizontalPadding: 32, maxWidth: 380,
+    heightReserve: 350, webMaxHeight: 362, gridSize: 10, isWeb: false,
+  }), 90, 'native height-based sizing remains unchanged');
+
+  const endlessExpected = [400, 387, 267, 285, 358, 273, 235];
+  for (let i = 0; i < sizes.length; i++) {
+    const { width, height, name } = sizes[i];
+    assert.equal(responsiveGridSize({
+      width, height, top: 67, bottom: 34, horizontalPadding: 32, maxWidth: 400,
+      heightReserve: width > height ? 232 : 266, webMaxHeight: height - 67 - 34 - 54,
+      gridSize: 8, isWeb: true,
+    }), endlessExpected[i], `Endless grid size at ${name}`);
+  }
 });

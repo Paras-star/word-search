@@ -261,13 +261,13 @@ test('Endless, Daily, selection screens, generator and persistence remain byte-f
     [['app/endless.tsx', 'components/EndlessCompletion.tsx', 'data/endless/dictionary.json',
       'game/endlessDictionary.ts', 'game/endlessDictionaryIndex.ts', 'game/endlessInitialBoard.ts',
       'game/endlessReplacementGenerator.ts', 'game/endlessSession.ts', 'game/endlessShuffle.ts',
-      'game/endlessWordFinder.ts'], '01523adb16a6dd3c1b9121e63734f0cc118c6b185778ab362dc6ab072fab2f97'],
+      'game/endlessWordFinder.ts'], '1930ee8d2938e2d903881926813ea67dd8629fd89fd154f4b43364aad14342d4'],
     [['app/daily.tsx', 'data/dailyWords.ts', 'game/daily.ts', 'game/dailyPuzzle.ts'],
       'd497b7913e7846162bb436b2dce9c1665f8c1c1fb16ebb459069637e10437c33'],
     [['game/progression.ts', 'services/storage.ts'],
       '731448cfb617715699b3e95c65902ff4e0de15f36c77647c360cd965a05c9a02'],
     [['app/categories.tsx', 'app/game.tsx', 'app/mode.tsx', 'game/puzzle.ts'],
-      '16601d42e1b4075555bfdafe37509a21dd6e76dbb127608b66f3c17ef896c0b7'],
+      'e3aa1dd32184140a874b18a27853b43f2f060e3cc0cbeb086c0fd97d8bb06294'],
   ];
   for (const [files, expectedHash] of groups) {
     const hash = crypto.createHash('sha256');

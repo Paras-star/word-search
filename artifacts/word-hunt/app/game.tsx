@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { Image } from 'expo-image';
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
@@ -15,6 +15,7 @@ import { isCategoryUnlocked } from '@/game/progression';
 import { completionBonus, formatTime, scoreFoundWord } from '@/game/scoring';
 import { homeColors } from '@/constants/homePalette';
 import { buildFoundHighlights } from '@/game/foundHighlights';
+import { responsiveGridSize } from '@/game/responsiveGridLayout';
 import type { Cell, GameMode, Puzzle } from '@/game/types';
 import { useGame } from '@/context/GameProvider';
 import { rewardGateway } from '@/services/rewardGateway';
@@ -27,6 +28,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ANIMALS_BACKGROUND_SOURCE, getPreparedAnimalBackground, prepareAnimalBackground } from '@/services/animalBackgroundPreparation';
 import { NightPuzzleBackground } from '@/components/NightPuzzleBackground';
 import { getNightHeaderTitleStyle, nightPuzzleColors, nightPuzzleTextStyle } from '@/constants/nightPuzzlePresentation';
+
+function WebScrollableContent({ children, onScroll }: { children: React.ReactNode; onScroll: () => void }) {
+  return Platform.OS === 'web'
+    ? <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={{ flexGrow: 1 }}
+      showsVerticalScrollIndicator
+      scrollEventThrottle={16}
+      onScroll={onScroll}
+    >{children}</ScrollView>
+    : <>{children}</>;
+}
 
 function cellKey(cell: Cell) { return `${cell.row}-${cell.col}`; }
 function sameCell(a: Cell, b: Cell) { return a.row === b.row && a.col === b.col; }
@@ -70,6 +83,8 @@ const GAME_PADDING = 16;
 const BOARD_MAX_WIDTH = 380;
 // Leave room for the header, status row, word list and hint button on short screens.
 const NON_BOARD_HEIGHT = 350;
+const GAME_HEADER_HEIGHT = 64;
+const GAME_BOTTOM_PADDING = 14;
 
 type GameParams = { categoryId?: string; mode?: GameMode; seed?: string; onboardingStep?: string; dailyDate?: string };
 
@@ -151,7 +166,6 @@ function GameSession({ params }: { params: GameParams }) {
   const expandedWordCount = onboarding?.words.length
     ?? (!daily && ['human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport', 'buildings'].includes(categoryId ?? '') ? getCategory(categoryId).words.length : 0);
   const extraWordHeight = Math.max(0, Math.ceil(expandedWordCount / 3) - 3) * 29;
-  const boardSize = Math.max(0, Math.min(width - GAME_PADDING * 2, BOARD_MAX_WIDTH, height - top - bottom - NON_BOARD_HEIGHT - (onboarding ? 48 + extraWordHeight : daily ? 28 : extraWordHeight)));
   const mode: GameMode = onboarding || daily ? 'classic' : rawMode === 'time' ? 'time' : 'classic';
   const category: Category = onboarding
     ? { id: `onboarding-${requestedStep}`, name: onboarding.label, emoji: '✨', words: onboarding.words }
@@ -182,6 +196,18 @@ function GameSession({ params }: { params: GameParams }) {
     };
   }
   const puzzle = activePuzzle.current.puzzle;
+  const boardSize = responsiveGridSize({
+    width,
+    height,
+    top,
+    bottom,
+    horizontalPadding: GAME_PADDING * 2,
+    maxWidth: BOARD_MAX_WIDTH,
+    heightReserve: NON_BOARD_HEIGHT + (onboarding ? 48 + extraWordHeight : daily ? 28 : extraWordHeight),
+    webMaxHeight: height - top - bottom - GAME_HEADER_HEIGHT - GAME_BOTTOM_PADDING,
+    gridSize: puzzle.size,
+    isWeb: Platform.OS === 'web',
+  });
   const [score, setScore] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [timeLeft, setTimeLeft] = useState(120);
@@ -472,19 +498,23 @@ function GameSession({ params }: { params: GameParams }) {
   const categoryIndex = CATEGORIES.findIndex((item) => item.id === category.id);
   if (!onboarding && !daily && !isCategoryUnlocked(categoryIndex, completedLevels, CATEGORIES)) return <Redirect href="/categories" />;
 
-  return <Screen style={styles.screen}>
-    {background}
-    {header}
+  const gameContent = <>
     <View style={styles.metaRow}><View><Text style={[styles.scoreLabel, { color: colors.mutedForeground }, nightTextStyle]}>SCORE</Text><Text style={[styles.score, { color: colors.foreground }, nightTextStyle]}>{score}</Text></View><View style={[styles.timerPill, { backgroundColor: mode === 'time' && timeLeft < 30 ? colors.accent : colors.card, borderColor: mode === 'time' && timeLeft < 30 ? colors.warning : colors.border }]}><Feather name="clock" size={16} color={mode === 'time' && timeLeft < 30 ? colors.warning : colors.primary} /><Text style={[styles.timerText, { color: mode === 'time' && timeLeft < 30 ? colors.warning : colors.foreground }]}>{formatTime(mode === 'time' ? timeLeft : elapsed)}</Text></View><Pressable accessible accessibilityRole="button" onPress={useHint} disabled={hints <= 0} accessibilityState={{ disabled: hints <= 0 }} accessibilityLabel={`Use hint, ${hints} ${hints === 1 ? 'hint' : 'hints'} left`} accessibilityHint="Highlights one unfound word and uses one hint" style={[styles.hintButton, { backgroundColor: colors.card, borderColor: colors.border }]} testID="hint-balance"><Feather name="zap" size={15} color={colors.primary} /><Text style={[styles.hintText, { color: colors.foreground }]}>{hints}</Text></Pressable></View>
     {onboarding && <Text style={[styles.tutorialHelp, { color: colors.mutedForeground }, nightTextStyle]}>
       {requestedStep === 0 ? 'Touch the first letter, drag in a straight line through a word below, then release.' : `Find all ${onboarding.words.length} words to earn 10 coins.`}
     </Text>}
     {daily && <Text style={[styles.tutorialHelp, { color: colors.mutedForeground }, nightTextStyle]}>Daily challenge · {rawDailyDate} · +20 coins</Text>}
-    <View style={[styles.gridWrap, { width: boardSize }]}><View style={[styles.grid, { borderColor: colors.border }]}><PuzzleGrid puzzle={puzzle} selectedCells={selectedCells} hintCells={hintCells} foundCellColors={foundCellColors} gridContentRef={gridContentRef} onLayout={refreshGridBounds} panHandlers={panResponder.panHandlers} /></View></View>
+    <View style={[styles.gridWrap, Platform.OS === 'web' ? styles.webGridWrap : undefined, { width: boardSize }]}><View style={[styles.grid, { borderColor: colors.border }]}><PuzzleGrid puzzle={puzzle} selectedCells={selectedCells} hintCells={hintCells} foundCellColors={foundCellColors} gridContentRef={gridContentRef} onLayout={refreshGridBounds} panHandlers={panResponder.panHandlers} /></View></View>
     <WordTargets words={puzzle.words} foundWords={foundWords} wordLabels={category.wordLabels} expandedWordCount={expandedWordCount} />
     {feedback !== 'idle' && <Text style={[styles.feedback, { color: feedback === 'bonus' ? colors.orange : colors.warning }]}>{feedback === 'bonus' ? '+5 bonus word' : 'That word is not on the list'}</Text>}
     {finishError && <SoftButton onPress={() => { setFinishError(false); completionStarted.current = false; void finish(); }}>{daily ? 'RETRY SAVING DAILY PUZZLE' : 'RETRY SAVING COMPLETED LEVEL'}</SoftButton>}
     {hintFooter}
+  </>;
+
+  return <Screen style={styles.screen}>
+    {background}
+    {header}
+    <WebScrollableContent onScroll={refreshGridBounds}>{gameContent}</WebScrollableContent>
   </Screen>;
 }
 
@@ -499,6 +529,7 @@ const styles = StyleSheet.create({
   hintButton: { minWidth: 50, height: 42, borderRadius: 15, borderWidth: 1, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   hintText: { fontFamily: 'Inter_700Bold', fontSize: 15 },
   gridWrap: { aspectRatio: 1, alignSelf: 'center' },
+  webGridWrap: { flexShrink: 0 },
   grid: { flex: 1, borderWidth: 1, borderRadius: 18, overflow: 'hidden', padding: 3, backgroundColor: homeColors.tile },
   gridContent: { flex: 1 },
   webGridContent: { userSelect: 'none', touchAction: 'none' },

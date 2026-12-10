@@ -140,6 +140,7 @@ function screenHarness(options = {}) {
     PanResponder: { create: () => ({ panHandlers: {} }) },
     Platform: { OS: 'web' },
     Pressable: 'Pressable',
+    ScrollView: 'ScrollView',
     StyleSheet: { create: styles => styles, absoluteFill: {} },
     Text: 'Text',
     View: 'View',
@@ -166,6 +167,7 @@ function screenHarness(options = {}) {
         : load('game/endlessShuffle.ts');
     }
     if (name === '@/game/puzzle') return { gridCellFromPoint: () => null, lineCells: () => [] };
+    if (name === '@/game/responsiveGridLayout') return load('game/responsiveGridLayout.ts');
     if (name === '@/services/audio') return { playSound() {} };
     if (name === '@/services/rewardedBenefits') return load('services/rewardedBenefits.ts');
     if (name.startsWith('../assets/')) return 'background';
