@@ -191,6 +191,8 @@ overrides:
   "markdown-it@14.3.1": "14.3.3"
   "@workspace/mockup-sandbox>vite": "7.3.7"
   "fast-uri@3.1.7": "3.1.9"
+  # Security scan fix: keep transitive cross-spawn consumers on the patched release.
+  cross-spawn: "7.1.1"
   # Parents still request vulnerable majors; patched releases retain their used APIs.
   "glob@13.0.6": "14.0.6"
   "minimatch@10.2.6": "11.0.9"
