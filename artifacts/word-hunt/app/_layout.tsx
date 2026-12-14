@@ -21,8 +21,8 @@ import { Asset } from 'expo-asset';
 import { disposeAudio, initializeAudio, resumeBackgroundMusic, setAudioForeground, startBackgroundMusic } from '@/services/audio';
 import { flushAudioSettings, initializeAudioSettings } from '@/services/audioSettings';
 import { stopDumplingSounds } from '@/services/dumplingAudio';
-import { prepareClosedChest } from '@/services/chestPreparation';
-import { CHEST_CLOSED } from '@/components/chestAnimationData';
+import { prepareClosedChest } from '@/services/closedChestPreparation';
+import { CHEST_CLOSED } from '@/components/chestAnimationAssets';
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -60,7 +60,7 @@ export default function RootLayout() {
   useEffect(() => {
     let mounted = true;
     // Warm only the independent first-frame image while Home is being loaded.
-    // The animation sheets, collectibles and chest audio are NOT splash gates.
+    // The animation frames, collectibles and chest audio are NOT splash gates.
     const closedChest = Platform.OS === 'web'
       ? NativeImage.prefetch(Asset.fromModule(CHEST_CLOSED).uri)
       : prepareClosedChest();

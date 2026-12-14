@@ -57,6 +57,8 @@ function harness({ params = { dailyDate: '2026-11-24', score: '270', time: '84' 
   const forbiddenAd = () => { throw Error('Daily results must not prepare or play ads'); };
   const Results = load('app/results.tsx', {
     ...base,
+    'expo-image': { Image: 'Image' },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => insets },
     'expo-router': {
       Redirect: 'Redirect', useLocalSearchParams: () => params,
       useRouter: () => ({
@@ -72,7 +74,7 @@ function harness({ params = { dailyDate: '2026-11-24', score: '270', time: '84' 
     '@/game/progression': { nextCategoryId: () => undefined },
     '@/game/onboarding': { getOnboardingStep: () => undefined },
     '@/game/daily': daily, '@/game/scoring': scoring,
-    '@/hooks/useColors': { useColors: () => ({}) },
+    '@/constants/homePalette': { homeColors: { background: '#FFF9EF', ink: '#153D48', softInk: '#59686B', teal: '#175C6C', gold: '#B77024', goldSoft: '#FFF0D0', tileBorder: '#E7DCC8' } },
     '@/context/GameProvider': { useGame: () => ({
       onboardingStep, completedDailyPuzzles: completed,
       awardCoins: (...args) => writes.push(['awardCoins', ...args]),

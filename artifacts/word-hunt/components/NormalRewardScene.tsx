@@ -148,7 +148,8 @@ export default function NormalRewardScene(p: Props) {
         {p.statusMessage && <Text style={[styles.status, { top: Math.max(0, L.scene.chestTop - 22) }]}
           testID={p.statusTestID ?? 'reward-status'}>{p.statusMessage}</Text>}
 
-        <View testID="reward-rarity-banner" accessibilityLabel={p.revealed && p.dumpling ? `${p.dumpling.rarity} ${name}` : 'Reward hidden'}
+        <View testID="reward-rarity-banner"
+          accessibilityLabel={p.revealed && p.dumpling ? `${p.dumpling.rarity} ${name} ${p.dumpling.id}` : 'Reward hidden'}
           style={{ position: 'absolute', left: (L.W - L.bannerW) / 2, top: L.bannerTop, width: L.bannerW, height: L.bannerH }}>
           {p.revealed && p.dumpling && <>
             <Image source={getRarityBanner(p.dumpling.rarity)} style={styles.fill} contentFit="contain" transition={250} accessible={false} />

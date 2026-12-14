@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { Dumpling } from '@/data/dumplings';
 import { playDumplingSound } from '@/services/dumplingAudio';
 import { playPreparedChestSound, prepareChestAudio, stopSounds } from '@/services/audio';
-import { getPreparedChest, getPreparedClosedChest, prepareChestAssets } from '@/services/chestPreparation';
+import { getPreparedChest, prepareChestAssets } from '@/services/chestPreparation';
+import { getPreparedClosedChest, prepareClosedChest } from '@/services/closedChestPreparation';
 import { ChestFrameRenderer } from './ChestFrameRenderer.native';
 import { afterChestDisplay } from '@/services/chestEntryScheduling';
-import { CHEST_CLOSED, CHEST_DURATION_MS, DUMPLING_REVEAL_MS } from './chestAnimationData';
+import { CHEST_CLOSED } from './chestAnimationAssets';
+import { CHEST_DURATION_MS, CHEST_FRAME_COUNT, DUMPLING_REVEAL_MS, getChestFrameIndex } from './chestAnimationConstants';
 
 type Props = {
   opening: boolean; dumpling: Dumpling | null; onRevealed?: () => void;
@@ -21,8 +23,7 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
   const [layoutReady, setLayoutReady] = useState(false);
   const [closedReady, setClosedReady] = useState(false);
   const [closedRetry, setClosedRetry] = useState(0);
-  const [rendererCount, setRendererCount] = useState(0);
-  const [loadedCount, setLoadedCount] = useState(0);
+  const [frame, setFrame] = useState(0);
   const [firstFrameReady, setFirstFrameReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const clock = useSharedValue(0);
@@ -39,12 +40,14 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
   const generation = useRef(0);
   const rendererEpoch = useRef(0);
   const rendererGeneration = rendererEpoch.current;
-  const rendererReady = !!assets && loadedCount === assets.atlases.length && firstFrameReady;
+  const rendererReady = !!assets && firstFrameReady;
 
   const prepare = useCallback(() => {
     const current = ++generation.current;
     setFailed(false);
     setAudioReady(false);
+    setFrame(0);
+    setFirstFrameReady(false);
     void Promise.all([prepareChestAssets(), prepareChestAudio()]).then(([ready]) => {
       if (!mounted.current || current !== generation.current) return;
       setAssets(ready);
@@ -60,6 +63,7 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
     if (fallback.current) clearTimeout(fallback.current);
     cancelAnimation(clock);
     clock.value = CHEST_DURATION_MS;
+    setFrame(CHEST_FRAME_COUNT - 1);
     stopSounds(['chestOpening']);
     const d = reward.current;
     if (d) void playDumplingSound('rarityReveal', d.rarity);
@@ -97,21 +101,19 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
     return afterChestDisplay(prepare);
   }, [closedReady, prepare]);
 
-  useEffect(() => {
-    if (!assets || !audioReady || !closedReady || !layoutReady || failed || rendererReady) return;
-    // First paint is just the small, decoded closed frame. Mount one large
-    // native image per idle turn only AFTER that image has loaded. Keep the
-    // closed frame on top throughout; no five-texture entry-time mount burst.
-    const idle = requestIdleCallback(() => {
-      setRendererCount(Math.min(assets.atlases.length, loadedCount + 1));
-    });
-    return () => cancelIdleCallback(idle);
-  }, [assets, audioReady, closedReady, layoutReady, failed, rendererReady, loadedCount]);
+  useAnimatedReaction(
+    () => getChestFrameIndex(clock.value),
+    (nextFrame, previousFrame) => {
+      if (nextFrame !== previousFrame) runOnJS(setFrame)(nextFrame);
+    },
+  );
 
-  const onAtlasLoaded = useCallback((index: number) => {
-    if (mounted.current) setLoadedCount(count => Math.max(count, index + 1));
-  }, []);
-  const onAtlasDisplayed = useCallback((index: number) => {
+  const onFrameLoaded = useCallback((index: number) => {
+    if (mounted.current && index === 0 && rendererGeneration === rendererEpoch.current) {
+      setFirstFrameReady(true);
+    }
+  }, [rendererGeneration]);
+  const onFrameDisplayed = useCallback((index: number) => {
     if (mounted.current && index === 0 && rendererGeneration === rendererEpoch.current) {
       setFirstFrameReady(true);
     }
@@ -134,7 +136,7 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
   }));
   const rimStyle = useAnimatedStyle(() => ({ opacity: clock.value >= DUMPLING_REVEAL_MS ? 1 : 0 }));
   const closedStyle = useAnimatedStyle(() => ({ opacity: clock.value > 0 ? 0 : 1 }));
-  const art = dumpling && assets?.dumplings.get(dumpling.id);
+  const art = dumpling?.asset;
   const interactive = !!onPress && !disabled && !!assets && audioReady && layoutReady && closedReady && rendererReady && !failed && !opening;
 
   return (
@@ -147,15 +149,15 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
           if (width > 0 && !layoutReady) setLayoutReady(true);
         }}>
           <View style={styles.slot} testID="chest-reveal-slot">
-          {assets && rendererCount > 0 && <>
-             <ChestFrameRenderer atlases={assets.atlases.slice(0, rendererCount)} clock={clock}
-              onLoad={index => {
-                if (mounted.current && rendererGeneration === rendererEpoch.current) onAtlasLoaded(index);
-               }} onDisplay={onAtlasDisplayed} onError={() => {
+          {assets && <>
+             <ChestFrameRenderer source={assets.frames[frame]} frame={frame}
+              onLoad={onFrameLoaded} onDisplay={onFrameDisplayed} onError={() => {
                 if (mounted.current && rendererGeneration === rendererEpoch.current) setFailed(true);
               }} />
-            <Animated.View style={[styles.dumpling, artworkStyle]} testID="chest-revealed-artwork" pointerEvents="none">
-              <Image source={art || assets.dumplings.values().next().value} style={styles.fill} contentFit="contain" transition={0} />
+            <Animated.View key={dumpling?.id} style={[styles.dumpling, artworkStyle]} testID="chest-revealed-artwork" pointerEvents="none"
+              accessibilityLabel={dumpling ? `${dumpling.name}, ${dumpling.rarity}, ${dumpling.id}` : undefined}>
+              {dumpling && <Image key={dumpling.id} source={art} style={styles.fill} contentFit="contain" transition={0}
+                accessible={false} testID="chest-reward-image" />}
             </Animated.View>
             <Animated.View style={[StyleSheet.absoluteFill, styles.fill, rimStyle]} pointerEvents="none" testID="chest-front-rim">
               <Image source={assets.front} style={styles.fill} contentFit="contain" transition={0} />
@@ -172,8 +174,7 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
       {failed && <Pressable onPress={() => {
         setFailed(false);
         rendererEpoch.current++;
-        setRendererCount(0);
-        setLoadedCount(0);
+        setFrame(0);
         setFirstFrameReady(false);
         setClosedRetry(count => count + 1);
         if (closedReady) prepare();

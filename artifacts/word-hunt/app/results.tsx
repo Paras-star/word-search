@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Feather } from '@expo/vector-icons';
-import { Header, Screen, PrimaryButton, SoftButton } from '@/components/GameUI';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import IntroCompletion from '@/components/IntroCompletion';
 import DailyCompletion from '@/components/DailyCompletion';
 import { CATEGORIES, getCategory } from '@/data/categories';
@@ -10,7 +10,7 @@ import { nextCategoryId } from '@/game/progression';
 import { getOnboardingStep } from '@/game/onboarding';
 import { parseLocalDateKey } from '@/game/daily';
 import { formatTime } from '@/game/scoring';
-import { useColors } from '@/hooks/useColors';
+import { homeColors } from '@/constants/homePalette';
 import { useGame } from '@/context/GameProvider';
 import {
   isAdsSupported, isRewardedReady, prepareAds,
@@ -20,9 +20,48 @@ import { REWARDED_COINS } from '@/services/adConfig';
 import { logAd } from '@/services/adDiagnostics';
 import { warmNightBackground } from '@/services/nightBackgroundPreparation';
 
+const BACKGROUND = require('../assets/images/backgrounds/mode-selection-background.png');
+const NICE_WORK = require('../assets/images/Nice Work.png');
+const NEXT_PANEL = require('../assets/images/Next Panel.png');
+const HOME_PANEL = require('../assets/images/Home Panel.png');
+const NICE_WORK_RATIO = 654 / 382;
+const NEXT_PANEL_RATIO = 956 / 261;
+const HOME_PANEL_RATIO = 941 / 265;
+
+function StatCell({
+  label, value, testID, cellWidth, borderRight, borderBottom, onPress, disabled,
+}: {
+  label: string; value: string; testID: string; cellWidth: '50%' | '33.333%'; borderRight?: boolean; borderBottom?: boolean;
+  onPress?: () => void; disabled?: boolean;
+}) {
+  const content = <>
+    <Text style={styles.label} numberOfLines={2}>{label}</Text>
+    <Text style={[styles.value, onPress && styles.adValue]} numberOfLines={1} adjustsFontSizeToFit testID={testID}>{value}</Text>
+  </>;
+  const cellStyle = [
+    styles.stat,
+    { width: cellWidth },
+    borderRight && styles.dividerRight,
+    borderBottom && styles.dividerBottom,
+    onPress && styles.adCell,
+  ];
+  if (onPress) {
+    return <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value}`}
+      accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
+      style={({ pressed }) => [...cellStyle, disabled && styles.disabled, pressed && !disabled && styles.pressed]}
+      testID={testID === 'watch-rewarded-ad-value' ? 'watch-rewarded-ad' : `${testID}-button`}>
+      {content}
+    </Pressable>;
+  }
+  return <View style={cellStyle} accessible accessibilityLabel={`${label} ${value}`} testID={`${testID}-stat`}>
+    {content}
+  </View>;
+}
+
 export default function ResultsScreen() {
   const router = useRouter();
-  const colors = useColors();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const { awardCoins, completedDailyPuzzles, onboardingStep } = useGame();
   const params = useLocalSearchParams<{ categoryId?: string; mode?: string; score?: string; time?: string; gameOver?: string; onboardingStep?: string; dailyDate?: string; puzzleId?: string }>();
   const isOnboardingRoute = params.onboardingStep !== undefined;
@@ -36,6 +75,14 @@ export default function ResultsScreen() {
   const [rewardedReady, setRewardedReady] = useState(false);
   const [watching, setWatching] = useState(false);
   const [adMessage, setAdMessage] = useState('');
+  const adsSupported = !isOnboardingRoute && !isDailyRoute && isAdsSupported();
+  const top = Platform.OS === 'web' ? Math.max(67, insets.top) : insets.top;
+  const bottom = Platform.OS === 'web' ? Math.max(34, insets.bottom) : insets.bottom;
+  const contentWidth = Math.max(1, Math.min(430, width - insets.left - insets.right - 32));
+  const availableHeight = Math.max(1, height - top - bottom - 32);
+  const gap = Math.min(16, Math.max(9, availableHeight * 0.022));
+  const artworkWidth = Math.min(contentWidth * 0.9, 360);
+  const buttonWidth = Math.max(1, Math.min(contentWidth * 0.84, 340));
 
   useEffect(() => {
     if (onboarding && resultStep === onboardingStep - 1 && getOnboardingStep(onboardingStep)) {
@@ -101,35 +148,77 @@ export default function ResultsScreen() {
       onHome={() => router.replace('/')}
     />;
   }
-  return <Screen>
-    <Header title={gameOver ? 'Time is up' : 'Hunt complete'} onBack={() => proceed('/')} />
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-      <View style={[styles.icon, { backgroundColor: gameOver ? colors.secondary : colors.accent }]}><Feather name={gameOver ? 'clock' : 'check'} size={40} color={gameOver ? colors.warning : colors.success} /></View>
-      <Text style={[styles.title, { color: colors.foreground }]}>{gameOver ? 'Good try' : 'Nice work'}</Text>
-      <Text style={[styles.copy, { color: colors.mutedForeground }]}>{gameOver ? 'The clock ran out before the hunt was complete.' : `${category.name} is cleared. Your next category is ready when you are.`}</Text>
-      <View style={styles.stats}><View style={[styles.stat, { backgroundColor: colors.card, borderColor: colors.border }]}><Text style={[styles.label, { color: colors.mutedForeground }]}>SCORE</Text><Text style={[styles.value, { color: colors.foreground }]}>{params.score ?? '0'}</Text></View><View style={[styles.stat, { backgroundColor: colors.card, borderColor: colors.border }]}><Text style={[styles.label, { color: colors.mutedForeground }]}>TIME</Text><Text style={[styles.value, { color: colors.foreground }]}>{formatTime(Number(params.time ?? 0))}</Text></View><View style={[styles.stat, { backgroundColor: colors.card, borderColor: colors.border }]}><Text style={[styles.label, { color: colors.mutedForeground }]}>COINS</Text><Text style={[styles.value, { color: gameOver ? colors.mutedForeground : colors.orange }]}>{gameOver ? '+0' : '+50'}</Text></View></View>
-      {isAdsSupported() && <>
-        <SoftButton onPress={() => void watchAd()} disabled={!rewardedReady || watching} testID="watch-rewarded-ad">
-          {watching ? 'WATCHING AD…' : `WATCH AD · +${REWARDED_COINS} COINS`}
-        </SoftButton>
-        {adMessage ? <Text style={[styles.adMessage, { color: colors.mutedForeground }]}>{adMessage}</Text> : null}
-      </>}
-      {!gameOver && nextId && <PrimaryButton onPress={() => proceed({ pathname: '/mode', params: { categoryId: nextId } })}>NEXT LEVEL</PrimaryButton>}
-      <SoftButton onPress={() => proceed({ pathname: '/mode', params: { categoryId: category.id } })}>PLAY AGAIN</SoftButton>
-      <SoftButton onPress={() => proceed('/')}>HOME</SoftButton>
+  return <View style={styles.screen} testID="level-completion-screen">
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="level-completion-background">
+      <Image source={BACKGROUND} style={styles.fill} contentFit="cover" contentPosition="center" transition={0} accessible={false} />
+    </View>
+    <ScrollView style={styles.screen} showsVerticalScrollIndicator={false}
+      contentContainerStyle={[styles.scroll, {
+        paddingTop: top + 16, paddingBottom: bottom + 16,
+        paddingLeft: insets.left + 16, paddingRight: insets.right + 16,
+      }]} testID="level-completion-content">
+      <View style={[styles.main, { width: contentWidth, gap }]}>
+        {gameOver
+          ? <Text style={styles.gameOverTitle} accessibilityRole="header">Good try</Text>
+          : <Image source={NICE_WORK} style={{ width: artworkWidth, aspectRatio: NICE_WORK_RATIO }}
+            contentFit="contain" transition={0} accessible={false} testID="level-completion-nice-work" />}
+        <Text style={styles.copy} testID="level-completion-copy">
+          {gameOver ? 'The clock ran out before the hunt was complete.' : `${category.name} is cleared. Your next level is ready when you are.`}
+        </Text>
+        <View style={[styles.stats, adsSupported ? styles.twoColumnStats : styles.threeColumnStats]} testID="level-completion-stats">
+          <StatCell label="FINAL SCORE" value={params.score ?? '0'} testID="result-score" cellWidth={adsSupported ? '50%' : '33.333%'}
+            borderRight borderBottom={adsSupported} />
+          <StatCell label="SESSION DURATION" value={formatTime(Number(params.time ?? 0))} testID="result-time" cellWidth={adsSupported ? '50%' : '33.333%'}
+            borderBottom={adsSupported} />
+          <StatCell label="COINS EARNED" value={gameOver ? '+0' : '+50'} testID="result-coins" cellWidth={adsSupported ? '50%' : '33.333%'}
+            borderRight={adsSupported} />
+          {adsSupported && <StatCell label="WATCH AD" value={watching ? 'WATCHING…' : `+${REWARDED_COINS} COINS`}
+            testID="watch-rewarded-ad-value" cellWidth="50%" onPress={() => void watchAd()}
+            disabled={!rewardedReady || watching} />}
+        </View>
+        {adMessage ? <Text style={styles.adMessage} accessibilityLiveRegion="polite">{adMessage}</Text> : null}
+      </View>
+      <View style={[styles.buttons, { gap, marginTop: gap * 0.5 }]}>
+        {!gameOver && nextId && <Pressable accessibilityRole="button" accessibilityLabel="Next level"
+          onPress={() => proceed({ pathname: '/mode', params: { categoryId: nextId } })}
+          style={({ pressed }) => [styles.panelButton, { width: buttonWidth, aspectRatio: NEXT_PANEL_RATIO },
+            pressed && styles.pressed]} testID="results-next">
+          <Image source={NEXT_PANEL} style={styles.fill} contentFit="contain" transition={0} accessible={false} />
+        </Pressable>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Home" onPress={() => proceed('/')}
+          style={({ pressed }) => [styles.panelButton, { width: buttonWidth, aspectRatio: HOME_PANEL_RATIO },
+            pressed && styles.pressed]} testID="results-home">
+          <Image source={HOME_PANEL} style={styles.fill} contentFit="contain" transition={0} accessible={false} />
+        </Pressable>
+      </View>
     </ScrollView>
-  </Screen>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
-  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 13, paddingBottom: 30 },
-  icon: { width: 86, height: 86, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: 5 },
-  title: { fontFamily: 'Inter_700Bold', fontSize: 34 },
-  copy: { fontFamily: 'Inter_500Medium', textAlign: 'center', lineHeight: 22, fontSize: 15, maxWidth: 310, marginBottom: 8 },
-  stats: { width: '100%', flexDirection: 'row', gap: 8, marginBottom: 8 },
-  stat: { flex: 1, borderWidth: 1, borderRadius: 16, paddingVertical: 13, alignItems: 'center' },
-  label: { fontFamily: 'Inter_700Bold', fontSize: 9, letterSpacing: 1 },
-  value: { fontFamily: 'Inter_700Bold', fontSize: 20, marginTop: 4 },
-  adMessage: { fontFamily: 'Inter_500Medium', fontSize: 13, textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: homeColors.background },
+  fill: { width: '100%', height: '100%' },
+  scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  main: { alignItems: 'center' },
+  gameOverTitle: { color: homeColors.ink, fontFamily: 'Inter_700Bold', fontSize: 30, textAlign: 'center' },
+  copy: { color: homeColors.softInk, fontFamily: 'Inter_500Medium', textAlign: 'center', lineHeight: 21, fontSize: 14, maxWidth: 340 },
+  stats: {
+    alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap',
+    backgroundColor: homeColors.goldSoft, borderColor: homeColors.gold, borderWidth: 2,
+    borderRadius: 18, overflow: 'hidden',
+  },
+  twoColumnStats: { maxWidth: 400 },
+  threeColumnStats: { maxWidth: 430 },
+  stat: { minHeight: 74, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 5, paddingVertical: 9 },
+  label: { color: homeColors.softInk, fontFamily: 'Inter_700Bold', fontSize: 10, letterSpacing: 0.65, textAlign: 'center' },
+  value: { color: homeColors.ink, fontFamily: 'Inter_700Bold', fontSize: 21, textAlign: 'center' },
+  dividerRight: { borderRightWidth: 1, borderRightColor: homeColors.tileBorder },
+  dividerBottom: { borderBottomWidth: 1, borderBottomColor: homeColors.tileBorder },
+  adCell: { backgroundColor: homeColors.goldSoft },
+  adValue: { fontSize: 17, color: homeColors.teal },
+  disabled: { opacity: 0.56 },
+  pressed: { opacity: 0.84, transform: [{ scale: 0.985 }] },
+  adMessage: { color: homeColors.softInk, fontFamily: 'Inter_500Medium', fontSize: 12, textAlign: 'center' },
+  buttons: { alignItems: 'center', flexShrink: 0 },
+  panelButton: { minHeight: 48, flexShrink: 0 },
 });

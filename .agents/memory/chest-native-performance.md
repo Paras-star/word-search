@@ -46,19 +46,11 @@ compare lower-overhead controls, distinguish network/load/decode/display, and se
 separate device acceptance before claiming an improvement. Do not spend user coins
 to measure presentation readiness; use isolated storage and cancel confirmation.
 
-For native chest animation sheets, crop with compositor transforms and keep overflow
-clipped at both the renderer viewport and chest slot; avoid changing layout `left` /
-`top` on the oversized atlas on every frame.
+Native chest playback uses individually cropped, decoded frame images in source order; oversized atlas sheets remain a browser-only renderer. Keep every crop pixel-identical to its atlas tile and preserve the supplied frame rate and total duration.
 
-**Why:** A supplied Android recording showed a brief rectangular piece of the scene
-title/background over the chest in both reward flows. The chest-only atlases had no
-title pixels, and both flows share the native reveal renderer; the oversized moving
-atlas was the shared layer capable of exposing those scene pixels during playback.
+**Why:** A Samsung/Android report showed a chest rendering artifact that could not be reproduced in browser captures; removing native oversized-atlas clipping provides a simpler rendering path without changing the source artwork or timing.
 
-**How to apply:** Preserve the frame sequence, timing, artwork and reward states.
-Verify all atlas tile transforms and both reward routes in automated tests, then
-record physical Android playback separately before claiming the visual artifact is
-confirmed gone on device.
+**How to apply:** Verify all 73 crops against the supplied atlases, check exact catalog art identity, and test both reward routes. Treat automated checks as code-path evidence only; confirm actual playback on a physical Android device before claiming the Samsung issue is resolved.
 
 On 2026-12-07, the user confirmed that both the 700-coin chest and normal
 level-reward chest open without the scene fragment on physical Android, and that

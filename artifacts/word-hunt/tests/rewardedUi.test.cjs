@@ -59,15 +59,16 @@ test('level completion and touch mapping remain byte-identical after removing th
 test('Results keeps exclusions and rewarded ads but never counts or triggers interstitials', () => {
   const source = read('app/results.tsx');
   assert.match(source, /isOnboardingRoute \|\| isDailyRoute \|\| onboardingStep < 6/);
-  assert.doesNotMatch(source, /registerCompletedPuzzle|showInterstitialAtTransition/);
+  assert.doesNotMatch(source, /registerCompletedPuzzle/);
+  assert.doesNotMatch(source, /showInterstitialAtTransition/);
   assert.match(source, /watchRewardedForCoins\(awardCoins\)/);
   assert.match(source, /if \(navigating\.current\) return/);
   assert.match(source, /router\.replace\(destination\)/);
   const reward = read('app/reward.tsx');
   const collection = reward.slice(reward.indexOf('  const viewCollection ='), reward.indexOf('  const goToResults ='));
-  assert.doesNotMatch(collection, /showInterstitialAtTransition/);
+  assert.match(collection, /afterInterstitial/);
   assert.match(collection, /newDumplingId: dumpling\.id/);
-  const reveal = reward.slice(reward.indexOf('  const startReveal ='), reward.indexOf('  const viewCollection ='));
+  const reveal = reward.slice(reward.indexOf('  const startReveal ='), reward.indexOf('  const afterInterstitial ='));
   assert.doesNotMatch(reveal, /showInterstitialAtTransition/);
 });
 
@@ -175,7 +176,7 @@ function rewardScreenHarness(options = {}) {
     assert.ok(node, `Missing action ${label}`);
     return node.props.onPress();
   };
-  const flush = async () => { await Promise.resolve(); await Promise.resolve(); render(); };
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); render(); };
   return {
     params, progress, calls, counted, render, press, flush,
     get scene() { return find(tree, props => typeof props.onCollection === 'function')?.props; },
@@ -191,7 +192,7 @@ function rewardScreenHarness(options = {}) {
   };
 }
 
-test('reward counts before either choice; collection is immediate, ad-free, and retains highlighting', async () => {
+test('reward counts once; Collection and Continue each use one interstitial before their own destination', async () => {
   for (const duplicate of [false, true]) {
     const screen = rewardScreenHarness({ duplicate });
     await screen.mount();
@@ -200,9 +201,13 @@ test('reward counts before either choice; collection is immediate, ad-free, and 
     await screen.collect();
     const collection = screen.press('VIEW COLLECTION ROOM');
     screen.press('CONTINUE'); // Competing rapid tap cannot change the destination.
+    await screen.flush();
+    assert.equal(screen.calls.shows.length, 1);
+    assert.deepEqual(screen.calls.navigation, []);
+    screen.calls.resolve({ status: 'closed' });
     await collection;
     assert.deepEqual(screen.calls.navigation, [{ pathname: '/collection', params: duplicate ? undefined : { newDumplingId: 'one' } }]);
-    assert.equal(screen.calls.shows.length, 0);
+    assert.equal(screen.calls.shows.length, 1);
     screen.unmount();
   }
 });
@@ -226,6 +231,10 @@ test('normal reward image buttons save once before navigating and never award ex
   assert.equal(screen.scene.time, '0:12');
   assert.equal(screen.scene.coins, '+50');
   resolveSave({ reward: { id: 'reward-one', collectionState: 'collected' }, isDuplicate: false });
+  await screen.flush();
+  assert.equal(screen.calls.shows.length, 1);
+  assert.deepEqual(screen.calls.navigation, []);
+  screen.calls.resolve({ status: 'closed' });
   await pending;
   assert.deepEqual(screen.calls.navigation, [{ pathname: '/collection', params: { newDumplingId: 'one' } }]);
   screen.unmount();
@@ -248,10 +257,14 @@ test('a failed normal reward save blocks navigation and ads, then either image b
   assert.match(screen.scene.error, /could not be saved.*retry/);
   assert.deepEqual(screen.calls.navigation, []);
   assert.deepEqual(screen.calls.shows, []);
-  await screen.press('VIEW COLLECTION ROOM');
+  const collection = screen.press('VIEW COLLECTION ROOM');
   assert.deepEqual(screen.calls.collections, ['reward-one', 'reward-one']);
+  await screen.flush();
+  assert.equal(screen.calls.shows.length, 1);
+  screen.calls.resolve({ status: 'failed' });
+  await collection;
   assert.deepEqual(screen.calls.navigation, [{ pathname: '/collection', params: undefined }]);
-  assert.deepEqual(screen.calls.shows, []);
+  assert.equal(screen.calls.shows.length, 1);
   screen.unmount();
 });
 
@@ -308,14 +321,37 @@ test('Continue attempts once and reaches Results once for every ad outcome or re
     const continuation = screen.press('CONTINUE');
     screen.press('CONTINUE');
     screen.press('VIEW COLLECTION ROOM');
-    await continuation;
+    await screen.flush();
     assert.equal(screen.calls.shows.length, 1);
     assert.equal(screen.calls.navigation.length, 0);
     if (status === 'rejected') screen.calls.reject(new Error('SDK failure'));
     else screen.calls.resolve({ status });
     screen.calls.resolve({ status: 'closed' }); // Duplicate settlement cannot navigate twice.
+    await continuation;
     await screen.flush();
     assert.deepEqual(screen.calls.navigation, [{ pathname: '/results', params: screen.params }]);
+    screen.unmount();
+  }
+});
+
+test('Collection reaches only Collection after close, skip, failure, timeout, cancellation, or rejection', async () => {
+  for (const status of ['closed', 'skipped', 'failed', 'timed-out', 'cancelled', 'rejected']) {
+    const screen = rewardScreenHarness();
+    await screen.mount();
+    await screen.collect();
+    const navigation = screen.press('VIEW COLLECTION ROOM');
+    screen.press('VIEW COLLECTION ROOM');
+    screen.press('CONTINUE');
+    await screen.flush();
+    assert.equal(screen.calls.shows.length, 1);
+    assert.equal(screen.calls.navigation.length, 0);
+    if (status === 'rejected') screen.calls.reject(new Error('SDK failure'));
+    else screen.calls.resolve({ status });
+    screen.calls.resolve({ status: 'closed' });
+    await navigation;
+    assert.deepEqual(screen.calls.navigation, [{
+      pathname: '/collection', params: { newDumplingId: 'one' },
+    }]);
     screen.unmount();
   }
 });
@@ -338,8 +374,10 @@ test('daily reward Continue never counts or attempts an interstitial and preserv
     assert.deepEqual(screen.calls.registrations, []);
     assert.equal(screen.counted.size, 0);
     await screen.collect();
-    await screen.press('CONTINUE');
+    const navigation = screen.press('CONTINUE');
+    await screen.flush();
     screen.press('CONTINUE');
+    await navigation;
     assert.equal(screen.calls.shows.length, 0);
     assert.deepEqual(screen.calls.navigation, [{ pathname: '/results', params: screen.params }]);
     assert.equal(screen.calls.navigation[0].params.dailyDate, dailyDate);
@@ -363,13 +401,15 @@ test('leaving/unmounting cancels stale ad/navigation; background prevents presen
     const screen = rewardScreenHarness();
     await screen.mount();
     await screen.collect();
-    await screen.press('CONTINUE');
+    const navigation = screen.press('CONTINUE');
+    await screen.flush();
     assert.equal(screen.calls.shows[0].canPresent(), true);
     screen[action]();
     assert.equal(screen.calls.shows[0].signal.aborted, true);
     assert.equal(screen.calls.shows[0].canPresent(), false);
     if (action === 'blur') screen.refocus(); // Old request must remain invalid after refocus.
     screen.calls.resolve({ status: 'cancelled' });
+    await navigation;
     await screen.flush();
     assert.equal(screen.calls.navigation.length, action === 'background' ? 1 : 0);
     screen.unmount();

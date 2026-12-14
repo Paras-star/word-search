@@ -93,6 +93,28 @@ export default function RewardScreen() {
   };
   const onRevealed = useCallback(() => { if (mounted.current) setStage('revealed'); }, []);
 
+  const afterInterstitial = (destination: () => void, session: number) => {
+    if (!mounted.current || !focused.current || focusVersion.current !== session) return Promise.resolve();
+    const controller = new AbortController();
+    transition.current = controller;
+    let navigated = false;
+    const navigate = () => {
+      if (navigated || !mounted.current || !focused.current
+        || focusVersion.current !== session || transition.current !== controller) return;
+      navigated = true;
+      transition.current = null;
+      destination();
+    };
+    // The ad service applies the existing completion threshold, interval,
+    // consent and load-wait rules. Every outcome safely continues to one route.
+    if (!eligibleCompletion) { navigate(); return Promise.resolve(); }
+    return Promise.resolve().then(() => showInterstitialAtTransition({
+      signal: controller.signal,
+      canPresent: () => mounted.current && focused.current
+        && AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
+    })).then(navigate, navigate);
+  };
+
   const handleCollect = async () => {
     if (!reward || stage !== 'revealed') return null;
     collecting.current = true;
@@ -120,14 +142,16 @@ export default function RewardScreen() {
     navigating.current = true;
     const session = focusVersion.current;
     playSound('tap');
-    const navigate = (duplicate: boolean) => {
-      if (!mounted.current || !focused.current || focusVersion.current !== session) return;
-      router.replace({ pathname: '/collection', params: !duplicate ? { newDumplingId: dumpling.id } : undefined });
+    const navigateToCollection = (duplicate: boolean) => {
+      return afterInterstitial(() => router.replace({
+        pathname: '/collection',
+        params: !duplicate ? { newDumplingId: dumpling.id } : undefined,
+      }), session);
     };
-    if (stage === 'collected') { navigate(isDuplicate); return; }
+    if (stage === 'collected') return navigateToCollection(isDuplicate);
     // Both image buttons share the original collection service, never a new award.
     return handleCollect().then(result => {
-      if (result) navigate(result.isDuplicate);
+      if (result) return navigateToCollection(result.isDuplicate);
       else navigating.current = false;
     });
   };
@@ -138,27 +162,11 @@ export default function RewardScreen() {
     const session = focusVersion.current;
     playSound('tap');
     const continueAfterSave = () => {
-      if (!mounted.current || !focused.current || focusVersion.current !== session) return;
-      const controller = new AbortController();
-      transition.current = controller;
-      let navigated = false;
-      const navigate = () => {
-        if (navigated || !mounted.current || !focused.current || transition.current !== controller) return;
-        navigated = true;
-        transition.current = null;
-        router.replace({ pathname: '/results', params });
-      };
-      // Invalid/excluded completions must never borrow another puzzle's eligibility.
-      if (!eligibleCompletion) { navigate(); return; }
-      void showInterstitialAtTransition({
-        signal: controller.signal,
-        canPresent: () => mounted.current && focused.current
-          && AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
-      }).then(navigate, navigate);
+      return afterInterstitial(() => router.replace({ pathname: '/results', params }), session);
     };
-    if (stage === 'collected') { continueAfterSave(); return; }
+    if (stage === 'collected') return continueAfterSave();
     return handleCollect().then(result => {
-      if (result) continueAfterSave();
+      if (result) return continueAfterSave();
       else navigating.current = false;
     });
   };

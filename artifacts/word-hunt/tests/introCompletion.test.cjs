@@ -43,6 +43,8 @@ function harness({ step = 0, savedStep = step + 1, width = 360, height = 640,
   }).default;
   const Results = load('app/results.tsx', {
     ...base,
+    'expo-image': { Image: 'Image' },
+    'react-native-safe-area-context': { useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }) },
     'expo-router': {
       Redirect: 'Redirect', useLocalSearchParams: () => params,
       useRouter: () => ({ replace: route => routes.push(route) }),
@@ -57,7 +59,7 @@ function harness({ step = 0, savedStep = step + 1, width = 360, height = 640,
     '@/services/nightBackgroundPreparation': { warmNightBackground() {} },
     '@/game/daily': { parseLocalDateKey: () => ({}) },
     '@/game/scoring': { formatTime: () => '0:10' },
-    '@/hooks/useColors': { useColors: () => ({}) },
+    '@/constants/homePalette': { homeColors: {} },
     '@/context/GameProvider': { useGame: () => ({ onboardingStep: savedStep, completedDailyPuzzles: ['2026-11-24'] }) },
     '@/services/ads': {
       isAdsSupported: () => false, isRewardedReady: () => false,
@@ -109,7 +111,7 @@ test('invalid and stale results keep existing guards, and normal/Daily results d
   assert.equal(harness({ params: { categoryId: 'animals' }, savedStep: 2 }).tree.type, 'Redirect');
   for (const params of [{ categoryId: 'animals' }, { dailyDate: '2026-11-24' }]) {
     const { tree } = harness({ params, savedStep: 6 });
-    assert.equal(tree.type, params.dailyDate ? 'DailyCompletion' : 'Screen');
+    assert.equal(tree.type, params.dailyDate ? 'DailyCompletion' : 'View');
     assert.equal(find(tree, 'intro-completion'), undefined);
   }
 });

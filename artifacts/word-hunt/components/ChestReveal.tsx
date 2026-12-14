@@ -138,8 +138,10 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
         <View style={styles.frame} testID="chest-reveal-slot">
           {ready && <ChestFrameRenderer frame={frame} onReady={() => { if (mounted.current) setDecoded(true); }} onError={() => { if (mounted.current) { setFailed(true); setReady(false); setDecoded(false); } }} />}
           {showDumpling && dumpling && (
-            <Animated.View style={[styles.dumpling, { opacity: fade }]} testID="chest-revealed-artwork" pointerEvents="none">
-              <Image source={dumpling.asset} style={styles.fill} resizeMode="contain" />
+            <Animated.View key={dumpling.id} style={[styles.dumpling, { opacity: fade }]} testID="chest-revealed-artwork"
+              accessibilityLabel={`${dumpling.name}, ${dumpling.rarity}, ${dumpling.id}`} pointerEvents="none">
+              <Image key={dumpling.id} source={dumpling.asset} style={styles.fill} resizeMode="contain"
+                accessible={false} testID="chest-reward-image" />
             </Animated.View>
           )}
           {ready && <Image source={CHEST_FRONT} resizeMode="contain" style={[StyleSheet.absoluteFill, styles.fill, { opacity: showDumpling ? 1 : 0 }]} testID="chest-front-rim" onLoad={() => { if (mounted.current) setFrontDecoded(true); }} onError={() => { if (mounted.current) { setFailed(true); setReady(false); setFrontDecoded(false); } }} />}

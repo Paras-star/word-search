@@ -65,6 +65,22 @@ test('all 73 source frames are present with a transparent watermark-exclusion ba
   }
 });
 
+test('all 73 native frame images are pixel-identical crops from the approved atlases', () => {
+  const atlases = Array.from({ length: 5 }, (_, i) => png(path.join(dir, `chest-atlas-${i}.png`)));
+  for (let frame = 0; frame < 73; frame++) {
+    const cropped = png(path.join(dir, 'frames', `frame-${String(frame).padStart(2, '0')}.png`));
+    assert.deepEqual([cropped.width, cropped.height], [384, 384]);
+    const atlas = atlases[Math.floor(frame / 16)];
+    const col = frame % 4, row = Math.floor((frame % 16) / 4);
+    for (let y = 0; y < 384; y++) {
+      const cropStart = y * 384 * 4;
+      const atlasStart = ((row * 384 + y) * atlas.width + col * 384) * 4;
+      assert.deepEqual(cropped.pixels.subarray(cropStart, cropStart + 384 * 4),
+        atlas.pixels.subarray(atlasStart, atlasStart + 384 * 4), `frame ${frame}, row ${y}`);
+    }
+  }
+});
+
 test('the small idle chest is pixel-identical to frame zero of the supplied animation', () => {
   const atlas = png(path.join(dir, 'chest-atlas-0.png'));
   const closed = png(path.join(dir, 'chest-closed-frame.png'));

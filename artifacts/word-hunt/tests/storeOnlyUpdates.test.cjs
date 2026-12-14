@@ -68,7 +68,9 @@ function renderLayout({ fontsLoaded = true, fontError = null, chestPrepared = tr
     '@/services/audioSettings': {},
     '@/services/dumplingAudio': {},
     '@/services/chestPreparation': {},
+    '@/services/closedChestPreparation': {},
     '@/components/chestAnimationData': {},
+    '@/components/chestAnimationAssets': { CHEST_CLOSED: 'closed-frame' },
   };
   const source = fs.readFileSync(path.join(root, 'app/_layout.tsx'), 'utf8');
   const js = ts.transpileModule(source, {
