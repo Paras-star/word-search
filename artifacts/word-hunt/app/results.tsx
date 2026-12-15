@@ -29,26 +29,28 @@ const NEXT_PANEL_RATIO = 956 / 261;
 const HOME_PANEL_RATIO = 941 / 265;
 
 function StatCell({
-  label, value, testID, cellWidth, borderRight, borderBottom, onPress, disabled,
+  label, value, testID, cellWidth, borderRight, borderBottom, onPress, disabled, visualOnly,
 }: {
   label: string; value: string; testID: string; cellWidth: '50%' | '33.333%'; borderRight?: boolean; borderBottom?: boolean;
-  onPress?: () => void; disabled?: boolean;
+  onPress?: () => void; disabled?: boolean; visualOnly?: boolean;
 }) {
+  const isAction = !!onPress || !!visualOnly;
   const content = <>
     <Text style={styles.label} numberOfLines={2}>{label}</Text>
-    <Text style={[styles.value, onPress && styles.adValue]} numberOfLines={1} adjustsFontSizeToFit testID={testID}>{value}</Text>
+    <Text style={[styles.value, isAction && !visualOnly && styles.adValue]} numberOfLines={1} adjustsFontSizeToFit testID={testID}>{value}</Text>
   </>;
   const cellStyle = [
     styles.stat,
     { width: cellWidth },
     borderRight && styles.dividerRight,
     borderBottom && styles.dividerBottom,
-    onPress && styles.adCell,
+    isAction && styles.adCell,
   ];
-  if (onPress) {
+  if (isAction) {
     return <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${value}`}
-      accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [...cellStyle, disabled && styles.disabled, pressed && !disabled && styles.pressed]}
+      accessibilityState={{ disabled: !!disabled || !!visualOnly }} disabled={!!disabled || !!visualOnly}
+      onPress={visualOnly ? undefined : onPress}
+      style={({ pressed }) => [...cellStyle, disabled && !visualOnly && styles.disabled, pressed && !disabled && !visualOnly && styles.pressed]}
       testID={testID === 'watch-rewarded-ad-value' ? 'watch-rewarded-ad' : `${testID}-button`}>
       {content}
     </Pressable>;
@@ -76,6 +78,7 @@ export default function ResultsScreen() {
   const [watching, setWatching] = useState(false);
   const [adMessage, setAdMessage] = useState('');
   const adsSupported = !isOnboardingRoute && !isDailyRoute && isAdsSupported();
+  const showRewardedPanel = adsSupported || Platform.OS === 'web';
   const top = Platform.OS === 'web' ? Math.max(67, insets.top) : insets.top;
   const bottom = Platform.OS === 'web' ? Math.max(34, insets.bottom) : insets.bottom;
   const contentWidth = Math.max(1, Math.min(430, width - insets.left - insets.right - 32));
@@ -91,7 +94,7 @@ export default function ResultsScreen() {
   }, [onboarding, resultStep, onboardingStep]);
 
   useEffect(() => {
-    if (isOnboardingRoute || isDailyRoute || onboardingStep < 6) return;
+    if (Platform.OS === 'web' || isOnboardingRoute || isDailyRoute || onboardingStep < 6) return;
     const update = () => setRewardedReady(isRewardedReady());
     const unsubscribe = subscribeToAds(update);
     void prepareAds().then(update);
@@ -165,16 +168,18 @@ export default function ResultsScreen() {
         <Text style={styles.copy} testID="level-completion-copy">
           {gameOver ? 'The clock ran out before the hunt was complete.' : `${category.name} is cleared. Your next level is ready when you are.`}
         </Text>
-        <View style={[styles.stats, adsSupported ? styles.twoColumnStats : styles.threeColumnStats]} testID="level-completion-stats">
-          <StatCell label="FINAL SCORE" value={params.score ?? '0'} testID="result-score" cellWidth={adsSupported ? '50%' : '33.333%'}
-            borderRight borderBottom={adsSupported} />
-          <StatCell label="SESSION DURATION" value={formatTime(Number(params.time ?? 0))} testID="result-time" cellWidth={adsSupported ? '50%' : '33.333%'}
-            borderBottom={adsSupported} />
-          <StatCell label="COINS EARNED" value={gameOver ? '+0' : '+50'} testID="result-coins" cellWidth={adsSupported ? '50%' : '33.333%'}
-            borderRight={adsSupported} />
-          {adsSupported && <StatCell label="WATCH AD" value={watching ? 'WATCHING…' : `+${REWARDED_COINS} COINS`}
-            testID="watch-rewarded-ad-value" cellWidth="50%" onPress={() => void watchAd()}
-            disabled={!rewardedReady || watching} />}
+        <View style={[styles.stats, showRewardedPanel ? styles.twoColumnStats : styles.threeColumnStats]} testID="level-completion-stats">
+          <StatCell label="FINAL SCORE" value={params.score ?? '0'} testID="result-score" cellWidth={showRewardedPanel ? '50%' : '33.333%'}
+            borderRight borderBottom={showRewardedPanel} />
+          <StatCell label="SESSION DURATION" value={formatTime(Number(params.time ?? 0))} testID="result-time" cellWidth={showRewardedPanel ? '50%' : '33.333%'}
+            borderBottom={showRewardedPanel} />
+          <StatCell label="COINS EARNED" value={gameOver ? '+0' : '+50'} testID="result-coins" cellWidth={showRewardedPanel ? '50%' : '33.333%'}
+            borderRight={showRewardedPanel} />
+          {showRewardedPanel && <StatCell label="WATCH AD" value={`+${REWARDED_COINS} COINS`}
+            testID="watch-rewarded-ad-value" cellWidth="50%"
+            onPress={adsSupported ? () => void watchAd() : undefined}
+            disabled={adsSupported ? !rewardedReady || watching : true}
+            visualOnly={!adsSupported} />}
         </View>
         {adMessage ? <Text style={styles.adMessage} accessibilityLiveRegion="polite">{adMessage}</Text> : null}
       </View>

@@ -177,14 +177,36 @@ test('Watch Ad awards through the existing rewarded callback and stays disabled 
   assert.deepEqual(h.writes, [50]);
 });
 
-test('browser and iOS keep a balanced three-value panel when ads are unsupported', () => {
-  for (const os of ['web', 'ios']) {
-    const h = harness({ os, adsSupported: false });
-    assert.equal(find(h.tree, 'watch-rewarded-ad'), undefined);
-    assert.equal(style(find(h.tree, 'result-score-stat').props.style).width, '33.333%');
-    assert.equal(style(find(h.tree, 'result-time-stat').props.style).width, '33.333%');
-    assert.equal(style(find(h.tree, 'result-coins-stat').props.style).width, '33.333%');
-  }
+test('web shows a cream-and-gold Watch Ad panel that is disabled and never loads or grants an ad reward', () => {
+  const h = harness({ os: 'web', adsSupported: false });
+  const button = find(h.tree, 'watch-rewarded-ad');
+  assert.ok(button, 'the browser Results panel remains visually complete');
+  assert.equal(button.props.disabled, true);
+  assert.equal(button.props.accessibilityState.disabled, true);
+  assert.equal(button.props.onPress, undefined, 'web has no ad or coin-award handler');
+  const panelText = nodes(button).filter(node => node.type === 'Text')
+    .map(node => [node.props.children].flat().join(''));
+  assert.deepEqual(panelText, ['WATCH AD', '+50 COINS']);
+  const panelStyle = style(button.props.style({ pressed: false }));
+  assert.equal(panelStyle.backgroundColor, h.colors.goldSoft);
+  assert.equal(panelStyle.opacity, undefined, 'disabled styling must retain the reference panel contrast');
+  assert.equal(style(find(button, 'watch-rewarded-ad-value').props.style).color, h.colors.ink);
+  assert.equal(style(find(button, 'watch-rewarded-ad-value').props.style).fontSize, 21);
+  assert.equal(style(find(h.tree, 'level-completion-stats').props.style).borderColor, h.colors.gold);
+  assert.equal(style(find(h.tree, 'result-score-stat').props.style).width, '50%');
+  assert.equal(style(find(h.tree, 'result-time-stat').props.style).width, '50%');
+  assert.equal(h.calls.ads, 0, 'web must not prepare an ad');
+  button.props.onPress?.();
+  assert.equal(h.calls.rewards, 0);
+  assert.deepEqual(h.writes, []);
+});
+
+test('iOS keeps its existing three-value panel when rewarded ads are unsupported', () => {
+  const h = harness({ os: 'ios', adsSupported: false });
+  assert.equal(find(h.tree, 'watch-rewarded-ad'), undefined);
+  assert.equal(style(find(h.tree, 'result-score-stat').props.style).width, '33.333%');
+  assert.equal(style(find(h.tree, 'result-time-stat').props.style).width, '33.333%');
+  assert.equal(style(find(h.tree, 'result-coins-stat').props.style).width, '33.333%');
 });
 
 test('small, portrait, and landscape viewports preserve button proportions and safe-area padding', () => {
