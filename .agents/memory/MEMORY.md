@@ -21,6 +21,7 @@
 - [Upload key safety](upload-key-safety.md) — preserve existing EAS credentials; require verified encrypted external backups and separate activation approval.
 - [Puzzle background artwork](puzzle-background-artwork.md) — preserve night and Animal artwork; fix moon/header collisions and contrast through scoped UI changes, not reframing.
 - [Expo web background preloading](expo-web-background-preloading.md) — no-store assets can reload after URL prefetch; verify delayed navigation and share a retained prepared result.
+- [Expo web export source context](expo-web-export-source-context.md) — validate production web output from the active workspace; an archived temp copy with shared dependencies produced stale route code.
 - [Published artwork verification](published-artwork-verification.md) — successful Expo preview images do not establish published asset availability; verify HTTP responses separately from layout.
 - [Development performance measurements](development-performance-measurements.md) — pin source against Fast Refresh; count child calls, not retained fiber flags.
 - [Approved Daily Hunt visuals](daily-hunt-approved-design.md) — calendar, ~200 ms selection transition, and completion designs are approved; approval does not authorize builds or publishing.

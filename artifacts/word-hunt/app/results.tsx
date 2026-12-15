@@ -155,7 +155,7 @@ export default function ResultsScreen() {
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="level-completion-background">
       <Image source={BACKGROUND} style={styles.fill} contentFit="cover" contentPosition="center" transition={0} accessible={false} />
     </View>
-    <ScrollView style={styles.screen} showsVerticalScrollIndicator={false}
+    <ScrollView style={styles.scrollSurface} showsVerticalScrollIndicator={false}
       contentContainerStyle={[styles.scroll, {
         paddingTop: top + 16, paddingBottom: bottom + 16,
         paddingLeft: insets.left + 16, paddingRight: insets.right + 16,
@@ -202,6 +202,7 @@ export default function ResultsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: homeColors.background },
+  scrollSurface: { flex: 1, backgroundColor: 'transparent' },
   fill: { width: '100%', height: '100%' },
   scroll: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   main: { alignItems: 'center' },

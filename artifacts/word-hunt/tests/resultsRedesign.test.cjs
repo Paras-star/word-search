@@ -143,6 +143,34 @@ test('level completion uses the exact background, Nice Work illustration, panel 
   assert.equal(style(find(h.tree, 'result-time-stat').props.style).borderBottomColor, h.colors.tileBorder);
 });
 
+test('full-screen Results artwork shows through the scroll layer without blocking controls', () => {
+  for (const os of ['web', 'android', 'ios']) {
+    const h = harness({ os });
+    const screen = find(h.tree, 'level-completion-screen');
+    const rootStyle = style(screen.props.style);
+    assert.equal(rootStyle.backgroundColor, h.colors.background, `${os}: keep the fallback background`);
+
+    const layer = find(h.tree, 'level-completion-background');
+    assert.equal(layer.props.pointerEvents, 'none', `${os}: the image must not intercept input`);
+    assert.equal(style(layer.props.style).position, 'absolute', `${os}: keep the image behind content`);
+
+    const image = layer.props.children[0];
+    assert.match(image.props.source, /backgrounds\/mode-selection-background\.png$/);
+    assert.deepEqual(style(image.props.style), { width: '100%', height: '100%' });
+    assert.equal(image.props.contentFit, 'cover');
+    assert.equal(image.props.contentPosition, 'center');
+    assert.equal(image.props.accessible, false);
+    assert.ok(fs.existsSync(path.join(root, 'assets/images/backgrounds/mode-selection-background.png')));
+
+    const scroll = find(h.tree, 'level-completion-content');
+    const scrollStyle = style(scroll.props.style);
+    assert.equal(scrollStyle.flex, 1, `${os}: scroll content should fill the screen`);
+    assert.equal(scrollStyle.backgroundColor, 'transparent', `${os}: show the background through the scroll layer`);
+    assert.ok(find(h.tree, 'results-next'));
+    assert.ok(find(h.tree, 'results-home'));
+  }
+});
+
 test('full Next and Home panel images are clickable, preserve ratios, and keep existing routes without another ad', () => {
   for (const [id, filename, ratio, destination] of [
     ['results-next', 'Next Panel.png', 956 / 261, { pathname: '/mode', params: { categoryId: 'food' } }],
