@@ -18,7 +18,7 @@ import { prepareAds } from '@/services/ads';
 import { AppState, Platform } from 'react-native';
 import { Image as NativeImage } from 'react-native';
 import { Asset } from 'expo-asset';
-import { disposeAudio, initializeAudio, resumeBackgroundMusic, setAudioForeground, startBackgroundMusic } from '@/services/audio';
+import { disposeAudio, initializeAudio, setAudioForeground, startBackgroundMusic, unlockAudioFromGesture } from '@/services/audio';
 import { flushAudioSettings, initializeAudioSettings } from '@/services/audioSettings';
 import { stopDumplingSounds } from '@/services/dumplingAudio';
 import { prepareClosedChest } from '@/services/closedChestPreparation';
@@ -101,7 +101,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <GameProvider>
-            <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={resumeBackgroundMusic}>
+            <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={unlockAudioFromGesture}>
               <KeyboardProvider>
                 <RootLayoutNav />
               </KeyboardProvider>

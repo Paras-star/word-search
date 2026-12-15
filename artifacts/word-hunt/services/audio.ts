@@ -51,11 +51,78 @@ let nativeAudio: typeof import('expo-audio') | null | undefined;
 let disposed = false;
 let foreground = true;
 const OPERATION_TIMEOUT = 2000;
+type BrowserAudioWindow = Window & {
+  AudioContext?: typeof AudioContext;
+  webkitAudioContext?: typeof AudioContext;
+};
+type BrowserAudioGraph = { source: MediaElementAudioSourceNode; gain: GainNode };
+let browserAudioContext: AudioContext | null | undefined;
 
 function warnOnce(event: string, error: unknown): void {
   if (warned.has(event)) return;
   warned.add(event);
   console.warn(`[Word Hunt audio] ${event} unavailable; gameplay continues.`, error);
+}
+
+function getBrowserAudioContext(): AudioContext | null {
+  if (browserAudioContext !== undefined) return browserAudioContext;
+  if (typeof window === 'undefined') return null;
+  const AudioContextConstructor = (window as BrowserAudioWindow).AudioContext
+    ?? (window as BrowserAudioWindow).webkitAudioContext;
+  if (!AudioContextConstructor) {
+    browserAudioContext = null;
+    warnOnce('Web Audio API', new Error('AudioContext is unavailable'));
+    return null;
+  }
+  try {
+    browserAudioContext = new AudioContextConstructor();
+  } catch (error) {
+    browserAudioContext = null;
+    warnOnce('Web Audio API', error);
+  }
+  return browserAudioContext ?? null;
+}
+
+function createBrowserAudioGraph(media: HTMLAudioElement): BrowserAudioGraph | null {
+  const context = getBrowserAudioContext();
+  if (!context) return null;
+  let source: MediaElementAudioSourceNode | undefined;
+  let gain: GainNode | undefined;
+  try {
+    // Create the gain before taking ownership of the element's output. If graph
+    // setup fails after that, reconnect the media source directly to the output.
+    gain = context.createGain();
+    source = context.createMediaElementSource(media);
+    source.connect(gain);
+    gain.connect(context.destination);
+    return { source, gain };
+  } catch (error) {
+    if (source) {
+      try {
+        source.disconnect();
+        source.connect(context.destination);
+      } catch {
+        // Keep the browser's native player fallback if graph recovery also fails.
+      }
+    }
+    try { gain?.disconnect(); } catch { /* Ignore partial graph cleanup. */ }
+    warnOnce('Web Audio gain stage', error);
+    return null;
+  }
+}
+
+function resumeBrowserAudioContext(): void {
+  const context = browserAudioContext;
+  if (!context || context.state === 'running' || context.state === 'closed') return;
+  try {
+    void context.resume().catch(error => {
+      if (!(error instanceof Error && error.name === 'NotAllowedError')) {
+        warnOnce('Web Audio resume', error);
+      }
+    });
+  } catch (error) {
+    warnOnce('Web Audio resume', error);
+  }
 }
 
 function getNativeAudio() {
@@ -82,10 +149,14 @@ function createPlayer(source: number): Player | null {
     // Keep browser autoplay failures handled, using the same bundled assets.
     const media = new Audio(Asset.fromModule(source).uri);
     media.preload = 'auto';
+    const graph = createBrowserAudioGraph(media);
     return {
       get isLoaded() { return media.readyState >= 2; },
-      get volume() { return media.volume; },
-      set volume(value) { media.volume = value; },
+      get volume() { return graph?.gain.gain.value ?? media.volume; },
+      set volume(value) {
+        if (graph) graph.gain.gain.value = value;
+        else media.volume = value;
+      },
       get loop() { return media.loop; },
       set loop(value) { media.loop = value; },
       seekTo: async (seconds) => { media.currentTime = seconds; },
@@ -93,6 +164,8 @@ function createPlayer(source: number): Player | null {
       pause: () => media.pause(),
       remove: () => {
         media.pause();
+        try { graph?.source.disconnect(); } catch { /* Ignore already-disconnected nodes. */ }
+        try { graph?.gain.disconnect(); } catch { /* Ignore already-disconnected nodes. */ }
         media.removeAttribute('src');
         media.load();
       },
@@ -257,7 +330,7 @@ export function initializeAudio(): void {
   disposed = false;
   for (const event of Object.keys(sources) as (keyof typeof sources)[]) getEntry(event);
   if (Platform.OS === 'web' && typeof window !== 'undefined' && !removeWebListeners) {
-    const unlock = () => resumeBackgroundMusic();
+    const unlock = () => unlockAudioFromGesture();
     const visibility = () => setAudioForeground(document.visibilityState !== 'hidden');
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
@@ -334,8 +407,17 @@ export function startBackgroundMusic(): Promise<void> {
   return pending;
 }
 
-/** Also called on native touches / web gestures to retry a blocked first start. */
+/** Restart the existing music player when the app returns to the foreground. */
 export function resumeBackgroundMusic(): void {
+  if (musicWanted) {
+    resumeBrowserAudioContext();
+    void startBackgroundMusic();
+  }
+}
+
+/** Resume the browser gain graph synchronously inside an actual user gesture. */
+export function unlockAudioFromGesture(): void {
+  resumeBrowserAudioContext();
   if (musicWanted) void startBackgroundMusic();
 }
 
