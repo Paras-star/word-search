@@ -58,6 +58,7 @@ function renderLayout({ fontsLoaded = true, fontError = null, chestPrepared = tr
     'react-native-safe-area-context': { SafeAreaProvider: 'SafeAreaProvider' },
     '@/components/ErrorBoundary': { ErrorBoundary: 'ErrorBoundary' },
     '@/context/AnalyticsConsentProvider': { AnalyticsConsentProvider: 'AnalyticsConsentProvider' },
+    '@/components/FirstLaunchTermsGate': { FirstLaunchTermsGate: 'FirstLaunchTermsGate' },
     '@expo-google-fonts/inter': { useFonts: () => [fontsLoaded, fontError] },
     'expo-router': { Stack },
     'expo-splash-screen': { preventAutoHideAsync() {} },
@@ -91,7 +92,7 @@ function renderLayout({ fontsLoaded = true, fontError = null, chestPrepared = tr
 test('ready Android startup renders every game route directly under existing providers', () => {
   let node = renderLayout();
   for (const provider of [
-    'AnalyticsConsentProvider', 'SafeAreaProvider', 'ErrorBoundary', 'QueryClientProvider', 'GameProvider',
+    'AnalyticsConsentProvider', 'SafeAreaProvider', 'ErrorBoundary', 'FirstLaunchTermsGate', 'QueryClientProvider', 'GameProvider',
     'GestureHandlerRootView', 'KeyboardProvider', 'Stack',
   ]) {
     assert.equal(node.type, provider);

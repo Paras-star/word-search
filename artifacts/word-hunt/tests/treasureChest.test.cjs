@@ -368,9 +368,9 @@ const protectedGroups = {
   // exact Endless placement additions below; all other config bytes stay protected.
   // Behavioral safeguards are covered in ads.test.cjs.
   adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts', 'app.json'], 'eb47e7afab03808b426ace1118b7e13d46cdaa1829c537001962cfe5521d564d'],
-  // The Settings UI retains its privacy disclosure, and separate settings/
-  // dumpling audio services remain protected; playback behavior is tested separately.
-  audioSettings: [['services/audioSettings.ts', 'services/dumplingAudio.ts', 'hooks/useAudioSettings.ts', 'components/AudioSettingsModal.tsx', 'components/VolumeSlider.tsx'], 'af951e124b11e7ed6bb55eb89a36c78ea85c09c44cc5b5cd8a23871a57b1828b'],
+  // The Settings UI retains its privacy disclosure, updated to reflect that
+  // first-launch acceptance enables analytics; audio services remain protected.
+  audioSettings: [['services/audioSettings.ts', 'services/dumplingAudio.ts', 'hooks/useAudioSettings.ts', 'components/AudioSettingsModal.tsx', 'components/VolumeSlider.tsx'], '7e77e5e8824b268e8b636b1b9d79dec818e367b95e0e832b787e45d5bf55424e'],
 };
 function walk(relative) {
   return fs.statSync(path.join(root, relative)).isDirectory()
