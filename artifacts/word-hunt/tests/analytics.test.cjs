@@ -265,8 +265,65 @@ test('native PostHog adapter opts in explicitly and keeps offline persistence wi
   const [client] = instances;
   assert.equal(client.options.persistence, 'file');
   assert.equal(client.options.defaultOptIn, false);
+  assert.equal(client.options.disableGeoip, true);
+  assert.equal(typeof client.options.customAppProperties, 'function');
+  assert.equal(typeof client.options.before_send, 'function');
   assert.equal(client.options.captureAppLifecycleEvents, false);
   assert.equal(client.options.enableSessionReplay, false);
+  assert.deepEqual(client.options.customAppProperties({
+    $app_version: '1.2.3',
+    $app_build: '123',
+    $app_name: 'Word Hunt',
+    $device_name: 'Pixel',
+    $device_manufacturer: 'Google',
+    $device_model: 'Pixel 9',
+    $os_name: 'Android',
+    $os_version: '16',
+    $timezone: 'Asia/Calcutta',
+    $locale: 'en-IN',
+  }), {
+    $app_version: '1.2.3',
+    $os_name: 'Android',
+  });
+  const sanitizedNativeEvent = client.options.before_send({
+    uuid: 'native-event',
+    event: 'puzzle_completed',
+    properties: {
+      mode: 'classic',
+      $app_version: '1.2.3',
+      $os_name: 'Android',
+      $os_version: '16',
+      $device_id: 'pseudonymous-device',
+      $session_id: 'native-session',
+      $device_name: 'Pixel 9',
+      $device_manufacturer: 'Google',
+      $device_model: 'Pixel 9',
+      $timezone: 'Asia/Calcutta',
+      $screen_width: 412,
+      $geoip_country_name: 'India',
+      $geoip_latitude: 20,
+      $geoip_disable: true,
+      $set: { $timezone: 'Asia/Calcutta', player_segment: 'casual' },
+    },
+    $set: { $device_name: 'Pixel 9', player_segment: 'returning' },
+    $set_once: { $geoip_country_name: 'India', acquisition: 'organic' },
+  });
+  assert.equal(sanitizedNativeEvent.properties.$device_name, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$device_manufacturer, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$device_model, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$os_version, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$timezone, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$screen_width, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$geoip_country_name, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$geoip_latitude, undefined);
+  assert.equal(sanitizedNativeEvent.properties.$geoip_disable, true);
+  assert.equal(sanitizedNativeEvent.properties.$device_id, 'pseudonymous-device');
+  assert.equal(sanitizedNativeEvent.properties.$session_id, 'native-session');
+  assert.equal(sanitizedNativeEvent.properties.$os_name, 'Android');
+  assert.equal(sanitizedNativeEvent.properties.$app_version, '1.2.3');
+  assert.deepEqual(sanitizedNativeEvent.properties.$set, { player_segment: 'casual' });
+  assert.deepEqual(sanitizedNativeEvent.$set, { player_segment: 'returning' });
+  assert.deepEqual(sanitizedNativeEvent.$set_once, { acquisition: 'organic' });
   assert.deepEqual(client.options.errorTracking, {
     autocapture: false,
     exceptionSteps: { enabled: false },
@@ -297,9 +354,27 @@ test('web PostHog adapter disables automatic capture, pageviews, and Session Rep
           $session_entry_utm_campaign: 'test-campaign',
           $current_url: gameDeepLink,
           $referrer: gameDeepLink,
+          $device_name: 'Pixel 9',
+          $device_manufacturer: 'Google',
+          $device_model: 'Pixel 9',
+          $device_type: 'Mobile',
+          $os: 'Android',
+          $os_version: '16',
+          $browser: 'Chrome',
+          $browser_version: '143',
+          $timezone: 'Asia/Calcutta',
+          $locale: 'en-IN',
+          $screen_width: 412,
+          $geoip_country_name: 'India',
+          $geoip_latitude: 20,
+          $device_id: 'pseudonymous-web-device',
+          $session_id: 'web-session',
+          $window_id: 'web-window',
+          $set: { $device_name: 'Pixel 9', $timezone: 'Asia/Calcutta', player_segment: 'casual' },
+          $set_once: { $geoip_country_name: 'India', acquisition: 'organic' },
         },
-        $set: { $current_url: gameDeepLink, player_segment: 'casual' },
-        $set_once: { $initial_current_url: gameDeepLink },
+        $set: { $current_url: gameDeepLink, $device_name: 'Pixel 9', player_segment: 'casual' },
+        $set_once: { $initial_current_url: gameDeepLink, $geoip_country_name: 'India' },
       });
       calls.push(['capture', payload]);
     },
@@ -320,6 +395,7 @@ test('web PostHog adapter disables automatic capture, pageviews, and Session Rep
   assert.equal(clientConfig.capture_exceptions, false);
   assert.equal(clientConfig.opt_out_capturing_by_default, true);
   assert.equal(clientConfig.person_profiles, 'never');
+  assert.equal(clientConfig.disableDeviceModel, true);
   assert.equal(typeof clientConfig.before_send, 'function');
   assert.ok(calls.some(call => call[0] === 'opt_in'));
   assert.ok(calls.some(call => call[0] === 'opt_out'));
@@ -330,9 +406,30 @@ test('web PostHog adapter disables automatic capture, pageviews, and Session Rep
   assert.equal(captured.properties.$session_entry_utm_campaign, undefined);
   assert.equal(captured.properties.$current_url, undefined);
   assert.equal(captured.properties.$referrer, undefined);
+  assert.equal(captured.properties.$device_name, undefined);
+  assert.equal(captured.properties.$device_manufacturer, undefined);
+  assert.equal(captured.properties.$device_model, undefined);
+  assert.equal(captured.properties.$device_type, undefined);
+  assert.equal(captured.properties.$os_version, undefined);
+  assert.equal(captured.properties.$browser_version, undefined);
+  assert.equal(captured.properties.$timezone, undefined);
+  assert.equal(captured.properties.$locale, undefined);
+  assert.equal(captured.properties.$screen_width, undefined);
+  assert.equal(captured.properties.$geoip_country_name, undefined);
+  assert.equal(captured.properties.$geoip_latitude, undefined);
+  assert.equal(captured.properties.$geoip_disable, true);
+  assert.equal(captured.properties.$device_id, 'pseudonymous-web-device');
+  assert.equal(captured.properties.$session_id, 'web-session');
+  assert.equal(captured.properties.$window_id, 'web-window');
+  assert.equal(captured.properties.$os, 'Android');
+  assert.equal(captured.properties.$browser, 'Chrome');
+  assert.deepEqual(captured.properties.$set, { player_segment: 'casual' });
+  assert.deepEqual(captured.properties.$set_once, { acquisition: 'organic' });
   assert.equal(captured.$set.$current_url, undefined);
+  assert.equal(captured.$set.$device_name, undefined);
   assert.equal(captured.$set.player_segment, 'casual');
   assert.equal(captured.$set_once.$initial_current_url, undefined);
+  assert.equal(captured.$set_once.$geoip_country_name, undefined);
   assert.doesNotMatch(
     JSON.stringify(captured),
     /categoryId|seed=|dailyDate|puzzleId|score=|time=42/,

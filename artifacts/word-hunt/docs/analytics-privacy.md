@@ -3,10 +3,21 @@
 - Analytics is optional and starts disabled. Only events that pass the app's
   explicit schema are captured after a saved or newly granted choice.
 - Web PostHog events pass through the SDK's supported `before_send` hook. It
-  removes URL, referrer, path, host, and session-entry properties from event
-  properties, including `$session_entry_url`. This preserves the app's
-  allowlisted gameplay properties while preventing route query parameters from
-  being sent.
+  removes URL, referrer, path, host, and session-entry properties, including
+  `$session_entry_url`, plus device details such as model, manufacturer,
+  name, screen dimensions, locale, timezone, and OS/browser versions. The web
+  SDK also disables its device-model lookup. Coarse `$os` and `$browser` values,
+  pseudonymous IDs, and session IDs remain available for analytics.
+- Native PostHog events use the supported `before_send` hook to remove device
+  name, manufacturer, model, screen dimensions, locale, timezone, OS version,
+  and GeoIP properties. `customAppProperties` limits automatically collected
+  app metadata to app version and OS name. Pseudonymous IDs and session IDs
+  remain available.
+- Both adapters disable GeoIP enrichment: native uses `disableGeoip: true` and
+  web marks each event with `$geoip_disable: true`. This prevents PostHog from
+  adding GeoIP-derived country, coordinates, or timezone to those events. The
+  app cannot stop the analytics server from receiving the network request's IP
+  address; PostHog's project settings control whether that IP is retained.
 - PostHog uses a persistent pseudonymous identifier. The app does not require a
   name, email, or account.
 - The installed `posthog-react-native@5.2.4` SDK has no supported pending-event
