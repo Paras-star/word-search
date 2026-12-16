@@ -57,11 +57,11 @@ test('analytics is default-off and never initializes before explicit consent', (
   assert.equal(api.isAnalyticsConsentGranted(), false);
 });
 
-test('consent activation captures one app-open event then queued events; opt-out blocks future capture', async () => {
+test('saved startup consent captures one app-open event then queued events; opt-out blocks future capture', async () => {
   const { api, calls } = analyticsHarness({
     env: { EXPO_PUBLIC_POSTHOG_KEY: 'test-project-key', EXPO_PUBLIC_POSTHOG_HOST: 'https://analytics.example.test' },
   });
-  const activation = api.setAnalyticsConsent(true);
+  const activation = api.setAnalyticsConsent(true, 'app_startup');
   api.trackAnalyticsEvent('mode_selected', { mode: 'time' });
   assert.equal(await activation, true);
   assert.deepEqual(calls.captures, [
@@ -73,6 +73,25 @@ test('consent activation captures one app-open event then queued events; opt-out
   assert.equal(calls.captures.length, 2);
   assert.equal(calls.optOuts, 1);
   assert.equal(api.isAnalyticsConsentGranted(), false);
+});
+
+test('user opt-in is not reported as an app launch and startup launch capture is deduplicated', async () => {
+  const userGrant = analyticsHarness({
+    env: { EXPO_PUBLIC_POSTHOG_KEY: 'test-project-key', EXPO_PUBLIC_POSTHOG_HOST: 'https://analytics.example.test' },
+  });
+  assert.equal(await userGrant.api.setAnalyticsConsent(true, 'user_action'), true);
+  assert.deepEqual(userGrant.calls.captures, [
+    { event: 'analytics_consent_granted', properties: {} },
+  ]);
+
+  const savedGrant = analyticsHarness({
+    env: { EXPO_PUBLIC_POSTHOG_KEY: 'test-project-key', EXPO_PUBLIC_POSTHOG_HOST: 'https://analytics.example.test' },
+  });
+  assert.equal(await savedGrant.api.setAnalyticsConsent(true, 'app_startup'), true);
+  assert.equal(await savedGrant.api.setAnalyticsConsent(true, 'app_startup'), true);
+  assert.deepEqual(savedGrant.calls.captures, [
+    { event: 'app_opened', properties: {} },
+  ]);
 });
 
 test('a fast opt-out and re-opt-in serialize SDK state changes without sending stale events', async () => {
@@ -113,7 +132,7 @@ test('a fast opt-out and re-opt-in serialize SDK state changes without sending s
   assert.deepEqual(transitions, [
     'init-1-start', 'init-1-end', 'opt-out', 'init-2-start', 'init-2-end',
   ]);
-  assert.deepEqual(calls, ['app_opened']);
+  assert.deepEqual(calls, ['analytics_consent_granted']);
 });
 
 test('SDK initialization and event failures stay isolated from callers', async () => {
@@ -144,6 +163,44 @@ test('missing or malformed PostHog configuration fails closed', async () => {
   });
   assert.equal(await malformed.api.setAnalyticsConsent(true), false);
   assert.equal(malformed.calls.initialized.length, 0);
+});
+
+test('production requires HTTPS and development HTTP is limited to loopback hosts', async () => {
+  const productionHttp = analyticsHarness({
+    env: {
+      NODE_ENV: 'production',
+      EXPO_PUBLIC_POSTHOG_KEY: 'test-project-key',
+      EXPO_PUBLIC_POSTHOG_HOST: 'http://analytics.example.test',
+    },
+  });
+  assert.equal(await productionHttp.api.setAnalyticsConsent(true), false);
+  assert.equal(productionHttp.calls.initialized.length, 0);
+
+  const devLoopback = analyticsHarness({
+    env: {
+      NODE_ENV: 'development',
+      EXPO_PUBLIC_POSTHOG_KEY: 'test-project-key',
+      EXPO_PUBLIC_POSTHOG_HOST: 'http://localhost:8123',
+    },
+  });
+  assert.equal(await devLoopback.api.setAnalyticsConsent(true), true);
+
+  const devRemoteHttp = analyticsHarness({
+    env: {
+      NODE_ENV: 'development',
+      EXPO_PUBLIC_POSTHOG_KEY: 'test-project-key',
+      EXPO_PUBLIC_POSTHOG_HOST: 'http://analytics.example.test',
+    },
+  });
+  assert.equal(await devRemoteHttp.api.setAnalyticsConsent(true), false);
+
+  const hostWithCredentials = analyticsHarness({
+    env: {
+      EXPO_PUBLIC_POSTHOG_KEY: 'test-project-key',
+      EXPO_PUBLIC_POSTHOG_HOST: 'https://user:password@analytics.example.test',
+    },
+  });
+  assert.equal(await hostWithCredentials.api.setAnalyticsConsent(true), false);
 });
 
 test('event validation accepts only the typed schema and rejects words, seeds, and extra properties', () => {
@@ -221,29 +278,136 @@ test('native PostHog adapter opts in explicitly and keeps offline persistence wi
 
 test('web PostHog adapter disables automatic capture, pageviews, and Session Replay', () => {
   const calls = [];
+  let config;
+  const gameDeepLink = 'https://word-hunt.example/game?categoryId=animal&seed=739&dailyDate=2026-12-16&puzzleId=puz-5&score=900&time=42';
   const posthog = {
-    init: (key, options) => calls.push(['init', key, options]),
+    init: (key, options) => {
+      config = options;
+      calls.push(['init', key, options]);
+    },
     opt_in_capturing: () => calls.push(['opt_in']),
     opt_out_capturing: () => calls.push(['opt_out']),
-    capture: (...args) => calls.push(['capture', ...args]),
+    capture: (event, properties) => {
+      const payload = config.before_send({
+        uuid: 'test-event-id',
+        event,
+        properties: {
+          ...properties,
+          $session_entry_url: gameDeepLink,
+          $session_entry_utm_campaign: 'test-campaign',
+          $current_url: gameDeepLink,
+          $referrer: gameDeepLink,
+        },
+        $set: { $current_url: gameDeepLink, player_segment: 'casual' },
+        $set_once: { $initial_current_url: gameDeepLink },
+      });
+      calls.push(['capture', payload]);
+    },
   };
   const adapter = compile('services/analyticsAdapter.web.ts', {
     'posthog-js': { __esModule: true, default: posthog },
   });
   adapter.initializeAnalyticsClient('test-project-key', 'https://analytics.example.test');
-  adapter.captureAnalyticsEvent('app_opened', {});
+  adapter.captureAnalyticsEvent('puzzle_completed', {
+    mode: 'classic', puzzle_type: 'standard', duration_seconds: 50,
+  });
   adapter.optOutAnalyticsClient();
-  const config = calls.find(call => call[0] === 'init')[2];
-  assert.equal(config.autocapture, false);
-  assert.equal(config.capture_pageview, false);
-  assert.equal(config.capture_pageleave, false);
-  assert.equal(config.disable_session_recording, true);
-  assert.equal(config.capture_exceptions, false);
-  assert.equal(config.opt_out_capturing_by_default, true);
-  assert.equal(config.person_profiles, 'never');
+  const clientConfig = calls.find(call => call[0] === 'init')[2];
+  assert.equal(clientConfig.autocapture, false);
+  assert.equal(clientConfig.capture_pageview, false);
+  assert.equal(clientConfig.capture_pageleave, false);
+  assert.equal(clientConfig.disable_session_recording, true);
+  assert.equal(clientConfig.capture_exceptions, false);
+  assert.equal(clientConfig.opt_out_capturing_by_default, true);
+  assert.equal(clientConfig.person_profiles, 'never');
+  assert.equal(typeof clientConfig.before_send, 'function');
   assert.ok(calls.some(call => call[0] === 'opt_in'));
   assert.ok(calls.some(call => call[0] === 'opt_out'));
-  assert.ok(calls.some(call => call[0] === 'capture'));
+  const captured = calls.find(call => call[0] === 'capture')[1];
+  assert.equal(captured.properties.mode, 'classic');
+  assert.equal(captured.properties.duration_seconds, 50);
+  assert.equal(captured.properties.$session_entry_url, undefined);
+  assert.equal(captured.properties.$session_entry_utm_campaign, undefined);
+  assert.equal(captured.properties.$current_url, undefined);
+  assert.equal(captured.properties.$referrer, undefined);
+  assert.equal(captured.$set.$current_url, undefined);
+  assert.equal(captured.$set.player_segment, 'casual');
+  assert.equal(captured.$set_once.$initial_current_url, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(captured),
+    /categoryId|seed=|dailyDate|puzzleId|score=|time=42/,
+  );
+});
+
+test('installed native SDK retains an offline event after opt-out and sends it after restart', async () => {
+  const nativeEntry = require.resolve('posthog-react-native', { paths: [root] });
+  const coreEntry = require.resolve('@posthog/core', { paths: [path.dirname(nativeEntry)] });
+  const { PostHogCoreStateless, PostHogPersistedProperty } = require(coreEntry);
+  const persisted = new Map();
+  const delivered = [];
+
+  class NativeQueueProbe extends PostHogCoreStateless {
+    constructor(online, defaultOptIn) {
+      super('public-test-project-key', {
+        host: 'https://analytics.example.test',
+        defaultOptIn,
+        flushAt: 20,
+        flushInterval: 0,
+        fetchRetryCount: 0,
+        disableCompression: true,
+      });
+      this.online = online;
+    }
+    getPersistedProperty(key) { return persisted.get(key); }
+    setPersistedProperty(key, value) {
+      if (value == null) persisted.delete(key);
+      else persisted.set(key, value);
+    }
+    getLibraryId() { return 'queue-test'; }
+    getLibraryVersion() { return '1'; }
+    getCustomUserAgent() { return 'analytics-queue-test'; }
+    async fetch(_url, options) {
+      if (!this.online) throw new Error('offline');
+      const payload = JSON.parse(options.body);
+      delivered.push(...payload.batch.map(item => item.event));
+      return { status: 200, text: async () => '', json: async () => ({}) };
+    }
+  }
+
+  const onlineConsentClient = new NativeQueueProbe(false, true);
+  onlineConsentClient.enqueue('capture', {
+    event: 'captured_while_consented',
+    properties: { mode: 'classic' },
+  });
+  await assert.rejects(onlineConsentClient.flush(), /Network error/);
+  assert.equal(
+    persisted.get(PostHogPersistedProperty.Queue).length,
+    1,
+    'failed offline delivery remains persisted',
+  );
+
+  await onlineConsentClient.optOut();
+  assert.equal(onlineConsentClient.optedOut, true);
+  assert.equal(
+    persisted.get(PostHogPersistedProperty.Queue).length,
+    1,
+    'opt-out does not purge the queue',
+  );
+  onlineConsentClient.enqueue('capture', {
+    event: 'captured_after_optout',
+    properties: {},
+  });
+  assert.equal(
+    persisted.get(PostHogPersistedProperty.Queue).length,
+    1,
+    'opt-out blocks new queue entries',
+  );
+
+  const restartedOptedOutClient = new NativeQueueProbe(true, false);
+  await restartedOptedOutClient.flush();
+  assert.equal(restartedOptedOutClient.optedOut, true);
+  assert.deepEqual(delivered, ['captured_while_consented']);
+  assert.equal(persisted.get(PostHogPersistedProperty.Queue).length, 0);
 });
 
 test('the app has a settings consent control and emits every approved event at a relevant action', () => {
@@ -260,7 +424,7 @@ test('the app has a settings consent control and emits every approved event at a
   ];
   const source = sourceFiles.map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n');
   const eventNames = [
-    'app_opened', 'onboarding_completed', 'mode_selected', 'puzzle_started',
+    'app_opened', 'analytics_consent_granted', 'onboarding_completed', 'mode_selected', 'puzzle_started',
     'puzzle_completed', 'puzzle_abandoned', 'daily_puzzle_started',
     'daily_puzzle_completed', 'endless_session_started', 'endless_session_ended',
     'hint_used', 'shuffle_used', 'rewarded_ad_requested', 'rewarded_ad_impression',
@@ -273,5 +437,11 @@ test('the app has a settings consent control and emits every approved event at a
   const settings = fs.readFileSync(path.join(root, 'components/AudioSettingsModal.tsx'), 'utf8');
   assert.match(settings, /testID="analytics-consent-switch"/);
   assert.match(settings, /useAnalyticsConsent/);
+  assert.match(settings, /off by default/i);
+  assert.match(settings, /no name, email, or account/i);
+  assert.match(settings, /persistent pseudonymous ID/i);
+  assert.match(settings, /turn analytics off at any time/i);
+  assert.match(settings, /queued while offline may still be sent after opt-out/i);
+  assert.doesNotMatch(settings, /anonymous/i);
   assert.doesNotMatch(source, /\.identify\s*\(/);
 });

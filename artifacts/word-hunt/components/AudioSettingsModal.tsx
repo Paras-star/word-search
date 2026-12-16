@@ -44,19 +44,19 @@ export function AudioSettingsModal({ visible, onClose }: { visible: boolean; onC
           ))}
         </View>
         <View style={styles.analyticsSection}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">Anonymous Usage Analytics</Text>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Usage Analytics</Text>
           <View style={styles.analyticsRow}>
             <View style={styles.analyticsCopy}>
-              <Text style={styles.analyticsLabel}>Share anonymous game activity</Text>
+              <Text style={styles.analyticsLabel}>Share game activity</Text>
               <Text style={styles.analyticsDescription}>
-                Help improve Word Hunt. Names, contact details, and found words are not sent.
+                Optional and off by default. No name, email, or account is required. Events may be linked by a persistent pseudonymous ID. You can turn analytics off at any time. Events already queued while offline may still be sent after opt-out.
               </Text>
             </View>
             <Switch
               value={analytics.granted}
               disabled={!analytics.hydrated || analytics.saving}
               onValueChange={(value) => { void analytics.setGranted(value); }}
-              accessibilityLabel="Share anonymous usage analytics"
+              accessibilityLabel="Share game activity analytics"
               testID="analytics-consent-switch"
               trackColor={{ false: homeColors.tileBorder, true: homeColors.tealBorder }}
               thumbColor={analytics.granted ? homeColors.teal : homeColors.softInk}

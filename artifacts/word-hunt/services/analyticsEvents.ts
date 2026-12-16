@@ -17,6 +17,7 @@ export type RewardSource = 'puzzle_completion' | 'treasure_chest';
 
 export type AnalyticsEventProperties = {
   app_opened: Record<never, never>;
+  analytics_consent_granted: Record<never, never>;
   onboarding_completed: Record<never, never>;
   mode_selected: { mode: GameMode };
   puzzle_started: { mode: GameMode; puzzle_type: PuzzleType };
@@ -62,6 +63,7 @@ const booleanValue: Rule = value => typeof value === 'boolean';
 
 const eventRules: Record<AnalyticsEventName, Record<string, Rule>> = {
   app_opened: {},
+  analytics_consent_granted: {},
   onboarding_completed: {},
   mode_selected: { mode: oneOf('classic', 'time') },
   puzzle_started: { mode: oneOf('classic', 'time'), puzzle_type: oneOf('standard', 'onboarding', 'daily') },

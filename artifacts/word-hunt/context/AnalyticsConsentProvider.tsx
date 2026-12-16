@@ -28,9 +28,9 @@ export function AnalyticsConsentProvider({ children }: { children: React.ReactNo
       setGrantedState(saved);
       setHydrated(true);
       if (saved) {
-        void setAnalyticsConsent(true).then((active) => {
+        void setAnalyticsConsent(true, 'app_startup').then((active) => {
           if (mounted.current && !active) {
-            setError('Anonymous analytics could not start. Gameplay is unaffected.');
+            setError('Analytics could not start. Gameplay is unaffected.');
           }
         });
       }
@@ -60,9 +60,9 @@ export function AnalyticsConsentProvider({ children }: { children: React.ReactNo
       setGrantedState(next);
       setSaving(false);
       if (next) {
-        void setAnalyticsConsent(true).then((active) => {
+        void setAnalyticsConsent(true, 'user_action').then((active) => {
           if (mounted.current && request === sequence.current && !active) {
-            setError('Anonymous analytics could not start. Gameplay is unaffected.');
+            setError('Analytics could not start. Gameplay is unaffected.');
           }
         });
       }

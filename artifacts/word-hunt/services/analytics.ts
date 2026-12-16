@@ -10,10 +10,13 @@ const MAX_PENDING_EVENTS = 100;
 let consentGranted = false;
 let initialized = false;
 let appOpenedCaptured = false;
+let consentGrantedCaptured = false;
 let generation = 0;
 let activation: Promise<boolean> | null = null;
 let adapterTransitions: Promise<void> = Promise.resolve();
 let pendingEvents: AnalyticsEventPayload[] = [];
+
+export type AnalyticsConsentSource = 'app_startup' | 'user_action';
 
 function enqueueAdapterTransition(operation: () => Promise<boolean>): Promise<boolean> {
   const next = adapterTransitions.then(operation, operation);
@@ -27,7 +30,11 @@ function readConfig(): { key: string; host: string } | null {
   if (!key || !host) return null;
   try {
     const parsedHost = new URL(host);
-    if (parsedHost.protocol !== 'https:' && parsedHost.protocol !== 'http:') return null;
+    if (parsedHost.username || parsedHost.password) return null;
+    const developmentHttp = process.env.NODE_ENV === 'development'
+      && parsedHost.protocol === 'http:'
+      && ['localhost', '127.0.0.1', '[::1]'].includes(parsedHost.hostname);
+    if (parsedHost.protocol !== 'https:' && !developmentHttp) return null;
   } catch {
     return null;
   }
@@ -47,7 +54,8 @@ export function trackAnalyticsEvent<Event extends AnalyticsEventName>(
   event: Event,
   properties: AnalyticsEventProperties[Event],
 ): void {
-  if (!consentGranted) return;
+  // Launch events are emitted only by the saved-consent startup path below.
+  if (!consentGranted || event === 'app_opened') return;
   const payload = validateAnalyticsEvent(event, properties);
   if (!payload) return;
   if (initialized) {
@@ -58,13 +66,17 @@ export function trackAnalyticsEvent<Event extends AnalyticsEventName>(
 }
 
 /** Starts analytics only after the separately persisted preference grants consent. */
-export function setAnalyticsConsent(granted: boolean): Promise<boolean> {
+export function setAnalyticsConsent(
+  granted: boolean,
+  source: AnalyticsConsentSource = 'user_action',
+): Promise<boolean> {
   generation += 1;
   const currentGeneration = generation;
   consentGranted = granted;
 
   if (!granted) {
     initialized = false;
+    consentGrantedCaptured = false;
     pendingEvents = [];
     activation = null;
     return enqueueAdapterTransition(async () => {
@@ -90,10 +102,14 @@ export function setAnalyticsConsent(granted: boolean): Promise<boolean> {
         return false;
       }
       initialized = true;
-      if (!appOpenedCaptured) {
+      if (source === 'app_startup' && !appOpenedCaptured) {
         appOpenedCaptured = true;
         const appOpened = validateAnalyticsEvent('app_opened', {});
         if (appOpened) capture(appOpened);
+      } else if (source === 'user_action' && !consentGrantedCaptured) {
+        consentGrantedCaptured = true;
+        const consentEvent = validateAnalyticsEvent('analytics_consent_granted', {});
+        if (consentEvent) capture(consentEvent);
       }
       const queued = pendingEvents;
       pendingEvents = [];
