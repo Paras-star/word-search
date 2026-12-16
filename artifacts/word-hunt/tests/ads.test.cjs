@@ -463,6 +463,25 @@ test('rewarded load failure cannot grant a reward and schedules a retry', async 
   assert.ok(timers.some(timer => timer.delay === 2000 && !timer.cancelled));
 });
 
+test('Results coin rewards are not granted after rewarded presentation failures', async () => {
+  for (const option of ['showThrows', 'showRejects']) {
+    const { ads, created } = harness({ [option]: 'rewarded' });
+    await ads.prepareAds();
+    let coins = 0;
+    assert.equal(await ads.watchRewardedForCoins(async amount => { coins += amount; }), 'unavailable');
+    assert.equal(coins, 0, `${option}: no coins without an earned-reward callback`);
+    assert.equal(created.rewarded[0].showCalls, 1);
+  }
+
+  const { ads, created, events } = harness();
+  await ads.prepareAds();
+  let coins = 0;
+  const pending = ads.watchRewardedForCoins(async amount => { coins += amount; });
+  created.rewarded[0].emit(events.ERROR, { code: 'presentation-failed' });
+  assert.equal(await pending, 'unavailable');
+  assert.equal(coins, 0, 'SDK presentation errors do not award coins');
+});
+
 test('a rewarded presentation timeout releases its guard without granting a reward', async () => {
   const { ads, created, timers } = harness({ fakeTimers: true });
   await ads.prepareAds();

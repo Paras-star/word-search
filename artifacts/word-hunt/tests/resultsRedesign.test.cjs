@@ -87,6 +87,7 @@ function harness({ width = 390, height = 844, os = 'android', gameOver = false, 
       subscribeToAds: () => () => {},
       watchRewardedForCoins: async callback => {
         calls.rewards++;
+        ready = false;
         await callback(50);
         return 'earned';
       },
@@ -198,6 +199,19 @@ test('Watch Ad awards through the existing rewarded callback and stays disabled 
   await Promise.resolve();
   const button = find(h.render(), 'watch-rewarded-ad');
   assert.equal(button.props.disabled, false);
+  button.props.onPress();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(h.calls.rewards, 1);
+  assert.deepEqual(h.writes, [50]);
+});
+
+test('rapid Results Watch Ad taps start one reward request and award exactly 50 coins', async () => {
+  const h = harness();
+  await Promise.resolve();
+  await Promise.resolve();
+  const button = find(h.render(), 'watch-rewarded-ad');
+  button.props.onPress();
   button.props.onPress();
   await Promise.resolve();
   await Promise.resolve();
