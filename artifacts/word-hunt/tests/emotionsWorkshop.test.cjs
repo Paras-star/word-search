@@ -164,7 +164,7 @@ test('the actual hint handler highlights Tape Measure as one complete target and
     hintTimeout: { current: null }, adPaused: { current: false },
     completionStarted: { current: false }, activePuzzleKey: { current: puzzle.id },
     setHints(fn) { hints = fn(hints); }, setHintCells(cells) { highlight = cells; },
-    setTimeout() { return 1; }, playSound() {},
+    setTimeout() { return 1; }, playSound() {}, trackAnalyticsEvent() {}, mode: 'classic',
   });
   useHint();
   assert.equal(hints, 2);

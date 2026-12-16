@@ -37,6 +37,7 @@ function harness(startingHints = 3) {
     activePuzzleKey: { current: 'puzzle' },
     setHints: update => { state.hints = update(state.hints); },
     setHintCells: value => { state.highlight = value; },
+    trackAnalyticsEvent() {}, mode: 'classic',
     playSound: sound => state.sounds.push(sound),
     setTimeout(fn, delay) { const timer = { fn, delay }; state.timers.push(timer); return timer; },
     createHintReward: benefits.createHintReward,

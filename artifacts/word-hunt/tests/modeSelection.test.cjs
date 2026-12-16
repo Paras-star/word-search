@@ -53,6 +53,7 @@ function harness({ categoryId = 'animals', completedLevels = catalog.CATEGORIES.
       prepareAnimalBackground: () => { preparations++; return Promise.resolve({}); },
     },
     '@/services/audio': { playSound: sound => sounds.push(sound) },
+    '@/services/analytics': { trackAnalyticsEvent() {} },
   }).default;
   const tree = screen();
   effects.forEach(fn => fn());

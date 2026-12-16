@@ -133,7 +133,7 @@ test('mode preparation covers every existing and future category after onboardin
     }
   }
   const start = all.find(n => ts.isVariableDeclaration(n) && n.name.getText(ast) === 'start');
-  assert.match(start.getText(ast), /=> router\.replace\(/);
+  assert.match(start.getText(ast), /=> \{[\s\S]*trackAnalyticsEvent\('mode_selected', \{ mode \}\);[\s\S]*router\.replace\(/);
   assert.doesNotMatch(start.getText(ast), /await|prepareAnimalBackground/);
 });
 

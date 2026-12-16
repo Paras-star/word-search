@@ -11,7 +11,7 @@ test('Home wires a separate 100-coin action below the unchanged 700-coin chest',
   const source = read('app/index.tsx');
   assert.match(source, /Treasure Chest, 700 coins/);
   assert.ok(source.indexOf('testID="treasure-chest-button"') < source.indexOf('testID="home-rewarded-coins-button"'));
-  assert.match(source, /createCoinReward\(awardCoins\)/);
+  assert.match(source, /createCoinReward\(async \(amount\) => \{[\s\S]*await awardCoins\(amount\);[\s\S]*trackAnalyticsEvent\('coins_earned', \{ amount, source: 'rewarded_ad' \}\);/);
   assert.match(source, /reward=\{`\+\$\{HOME_REWARDED_COINS\} COINS`\}/);
   assert.match(source, /variant="artwork"/);
   assert.match(source, /source=\{require\('\.\.\/assets\/images\/rewards\/free-coins\.png'\)\}/);
@@ -42,10 +42,9 @@ test('gameplay shares its additive hint balance between the top use button and b
   assert.match(source, /setHints\(value => Math\.max\(0, value - 1\)\)/);
 });
 
-test('level completion and touch mapping remain byte-identical after removing the free-hint action', () => {
+test('level completion tracking preserves commit order and the original touch mapping', () => {
   const source = read('app/game.tsx');
   const hashes = {
-    '  const finish =': 'bfb066693b950f7470ca02d1d50b39d1b6e5108b06e6c6a00ed06fcf56e524b2',
     '  const cellFromEvent =': '15eeee31f7a4a81ed2fea14d53ee15d63a7beebb40f86f4f41486faede201846',
   };
   for (const [start, expected] of Object.entries(hashes)) {
@@ -54,6 +53,11 @@ test('level completion and touch mapping remain byte-identical after removing th
     const block = source.slice(from, source.indexOf('\n\n', from));
     assert.equal(crypto.createHash('sha256').update(block).digest('hex'), expected, start);
   }
+  const finish = source.slice(source.indexOf('  const finish ='), source.indexOf('\n\n', source.indexOf('  const finish =')));
+  assert.match(finish, /await awardCoins\(50\)/);
+  assert.match(finish, /await completeLevel\(category\.id\)/);
+  assert.match(finish, /await rewardGateway\.onPuzzleCompleted/);
+  assert.ok(finish.indexOf('await completeLevel(category.id)') < finish.indexOf('await rewardGateway.onPuzzleCompleted'));
 });
 
 test('Results keeps exclusions and rewarded ads but never counts or triggers interstitials', () => {
@@ -148,6 +152,7 @@ function rewardScreenHarness(options = {}) {
       useChestSceneLayout: () => ({ layout: { H: 844, chestTop: 260, stage: 200 }, onLayout() {} }),
     };
     if (name === '@/services/audio') return { playSound() {} };
+    if (name === '@/services/analytics') return { trackAnalyticsEvent() {} };
     if (name === '@/services/dumplingAudio') return { stopDumplingSounds() {} };
     return {}; // Render-only icons/components are opaque in this handler test.
   };

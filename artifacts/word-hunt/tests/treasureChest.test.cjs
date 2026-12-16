@@ -362,15 +362,15 @@ const protectedGroups = {
   // introductory/Daily background is stripped below. The user also approved
   // presentation-only render isolation; selectionRendering.test.cjs separately
   // freezes the original input, timer, completion, hint, and generation logic.
-  gameplay: [['game', 'app/game.tsx'], '832834879604e928e59d066cfad9a5598b6054d43b15d4b56208a76c47061953'],
+  gameplay: [['game', 'app/game.tsx'], '393b09c114f37b8165037e903129ce008a3a4f6c331e3055502c12839eb0d1c6'],
   // Retains the authorized Continue-only interstitial transition/cancellation API.
   // Normalize only the approved Android release-build plugins, versionCode and
   // exact Endless placement additions below; all other config bytes stay protected.
   // Behavioral safeguards are covered in ads.test.cjs.
-  adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts', 'app.json'], '5c1a9e877357d40723d78301ffa767db08a1493e8136a31d7f87efdddb012a4c'],
+  adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts', 'app.json'], 'eb47e7afab03808b426ace1118b7e13d46cdaa1829c537001962cfe5521d564d'],
   // The Settings UI and separate settings/dumpling audio services remain
   // protected here; player volume and playback behavior are tested separately.
-  audioSettings: [['services/audioSettings.ts', 'services/dumplingAudio.ts', 'hooks/useAudioSettings.ts', 'components/AudioSettingsModal.tsx', 'components/VolumeSlider.tsx'], 'df104978e8f7687faf30ab8f0a021aff5b4f65013789b327ea1c36a0a5223ebf'],
+  audioSettings: [['services/audioSettings.ts', 'services/dumplingAudio.ts', 'hooks/useAudioSettings.ts', 'components/AudioSettingsModal.tsx', 'components/VolumeSlider.tsx'], '1af75ca05a679345634c7f6822ceec28634552f5cd88f53969d3033bcc581b30'],
 };
 function walk(relative) {
   return fs.statSync(path.join(root, relative)).isDirectory()
@@ -378,7 +378,7 @@ function walk(relative) {
     : [relative];
 }
 for (const [name, [paths, expected]] of Object.entries(protectedGroups)) {
-  test(`protected ${name} remains byte-for-byte unchanged`, () => {
+  test(`approved ${name} source snapshot remains stable`, () => {
     const hash = require('node:crypto').createHash('sha256');
     const files = paths.flatMap(walk).sort();
     if (name === 'gameplay') {

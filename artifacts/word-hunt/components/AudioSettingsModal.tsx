@@ -1,14 +1,16 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SoftButton } from '@/components/GameUI';
 import { VolumeSlider } from '@/components/VolumeSlider';
 import { homeColors } from '@/constants/homePalette';
 import { useAudioSettings } from '@/hooks/useAudioSettings';
+import { useAnalyticsConsent } from '@/context/AnalyticsConsentProvider';
 import { retryAudioSettingsSave, setAudioVolume } from '@/services/audioSettings';
 import { INFORMATION_LINKS, openInformationLink } from '@/services/informationLinks';
 
 export function AudioSettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { musicVolume, soundEffectsVolume, hydrated, saving, error } = useAudioSettings();
+  const analytics = useAnalyticsConsent();
   return <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
     <View style={styles.backdrop}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Dismiss settings" />
@@ -41,6 +43,33 @@ export function AudioSettingsModal({ visible, onClose }: { visible: boolean; onC
             </Pressable>
           ))}
         </View>
+        <View style={styles.analyticsSection}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Anonymous Usage Analytics</Text>
+          <View style={styles.analyticsRow}>
+            <View style={styles.analyticsCopy}>
+              <Text style={styles.analyticsLabel}>Share anonymous game activity</Text>
+              <Text style={styles.analyticsDescription}>
+                Help improve Word Hunt. Names, contact details, and found words are not sent.
+              </Text>
+            </View>
+            <Switch
+              value={analytics.granted}
+              disabled={!analytics.hydrated || analytics.saving}
+              onValueChange={(value) => { void analytics.setGranted(value); }}
+              accessibilityLabel="Share anonymous usage analytics"
+              testID="analytics-consent-switch"
+              trackColor={{ false: homeColors.tileBorder, true: homeColors.tealBorder }}
+              thumbColor={analytics.granted ? homeColors.teal : homeColors.softInk}
+            />
+          </View>
+          <Text style={styles.analyticsStatus} accessibilityLiveRegion="polite" testID="analytics-consent-status">
+            {analytics.error
+              ?? (!analytics.hydrated ? 'Loading analytics preference…'
+                : analytics.saving ? 'Saving preference…'
+                  : analytics.granted ? 'Analytics on. Change this choice any time.'
+                    : 'Analytics off. This choice is separate from ad privacy settings.')}
+          </Text>
+        </View>
         <SoftButton onPress={onClose} suppressClickSound testID="settings-close-button" accessibilityLabel="Close settings" style={styles.close}>CLOSE</SoftButton>
         </ScrollView>
       </View>
@@ -55,6 +84,12 @@ const styles = StyleSheet.create({
   title: { color: homeColors.ink, fontFamily: 'Inter_700Bold', fontSize: 22, textAlign: 'center' },
   sectionTitle: { color: homeColors.ink, fontFamily: 'Inter_700Bold', fontSize: 16 },
   information: { borderTopWidth: 1, borderTopColor: homeColors.tileBorder, paddingTop: 16, gap: 10 },
+  analyticsSection: { borderTopWidth: 1, borderTopColor: homeColors.tileBorder, paddingTop: 16, gap: 10 },
+  analyticsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  analyticsCopy: { flex: 1, gap: 4 },
+  analyticsLabel: { color: homeColors.ink, fontFamily: 'Inter_600SemiBold', fontSize: 14 },
+  analyticsDescription: { color: homeColors.softInk, fontFamily: 'Inter_400Regular', fontSize: 12, lineHeight: 17 },
+  analyticsStatus: { minHeight: 18, color: homeColors.softInk, fontFamily: 'Inter_500Medium', fontSize: 12, lineHeight: 17 },
   linkRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: homeColors.tileBorder, backgroundColor: homeColors.tile },
   linkPressed: { opacity: 0.7 },
   linkText: { flex: 1, color: homeColors.teal, fontFamily: 'Inter_600SemiBold', fontSize: 14 },

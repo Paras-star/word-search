@@ -18,6 +18,7 @@ import { playSound } from '@/services/audio';
 import { homeColors } from '@/constants/homePalette';
 import { useGame } from '@/context/GameProvider';
 import { registerCompletedPuzzle, showInterstitialAtTransition } from '@/services/ads';
+import { trackAnalyticsEvent } from '@/services/analytics';
 
 type RevealStage = 'basket' | 'opening' | 'revealed' | 'collected';
 
@@ -37,6 +38,7 @@ export default function RewardScreen() {
   const focused = useRef(false);
   const navigating = useRef(false);
   const collecting = useRef(false);
+  const collectionAnalyticsRecorded = useRef(false);
   const focusVersion = useRef(0);
   const transition = useRef<AbortController | null>(null);
 
@@ -126,6 +128,13 @@ export default function RewardScreen() {
         setReward(result.reward);
         setIsDuplicate(result.isDuplicate);
         setStage('collected');
+      }
+      if (!collectionAnalyticsRecorded.current) {
+        collectionAnalyticsRecorded.current = true;
+        trackAnalyticsEvent('dumpling_collected', {
+          source: 'puzzle_completion',
+          duplicate: result.isDuplicate,
+        });
       }
       return result;
     } catch {

@@ -152,7 +152,10 @@ function screenHarness(options = {}) {
     if (name === 'react-native') return reactNative;
     if (name === 'expo-image') return { Image: 'Image' };
     if (name === '@expo/vector-icons') return { Feather: 'Feather' };
-    if (name === 'expo-router') return { useRouter: () => ({ replace() {} }) };
+    if (name === 'expo-router') return {
+      useRouter: () => ({ replace() {} }),
+      useNavigation: () => ({ addListener: () => () => {} }),
+    };
     if (name === 'react-native-safe-area-context') return { useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) };
     if (name === '@/components/GameUI') return { Screen: 'Screen', SoftButton: 'SoftButton' };
     if (name === '@/components/EndlessCompletion') return { __esModule: true, default: 'EndlessCompletion' };
@@ -169,6 +172,7 @@ function screenHarness(options = {}) {
     if (name === '@/game/puzzle') return { gridCellFromPoint: () => null, lineCells: () => [] };
     if (name === '@/game/responsiveGridLayout') return load('game/responsiveGridLayout.ts');
     if (name === '@/services/audio') return { playSound() {} };
+    if (name === '@/services/analytics') return { trackAnalyticsEvent() {} };
     if (name === '@/services/rewardedBenefits') return load('services/rewardedBenefits.ts');
     if (name.startsWith('../assets/')) return 'background';
     throw new Error(`Unexpected import ${name}`);

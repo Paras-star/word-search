@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { Image } from 'expo-image';
-import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { Feather } from '@expo/vector-icons';
 import { Header, Screen, CoinPill, SoftButton } from '@/components/GameUI';
 import { CATEGORIES, getCategory, type Category } from '@/data/categories';
@@ -28,6 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ANIMALS_BACKGROUND_SOURCE, getPreparedAnimalBackground, prepareAnimalBackground } from '@/services/animalBackgroundPreparation';
 import { NightPuzzleBackground } from '@/components/NightPuzzleBackground';
 import { getNightHeaderTitleStyle, nightPuzzleColors, nightPuzzleTextStyle } from '@/constants/nightPuzzlePresentation';
+import { trackAnalyticsEvent } from '@/services/analytics';
 
 function WebScrollableContent({ children, onScroll }: { children: React.ReactNode; onScroll: () => void }) {
   return Platform.OS === 'web'
@@ -155,6 +156,7 @@ export default function GameScreen() {
 
 function GameSession({ params }: { params: GameParams }) {
   const router = useRouter();
+  const navigation = useNavigation();
   const colors = useColors();
   const { width, height } = useWindowDimensions();
   const { top, bottom } = useSafeAreaInsets();
@@ -226,10 +228,35 @@ function GameSession({ params }: { params: GameParams }) {
   const selectedCellsRef = useRef<Cell[]>([]);
   const completionStarted = useRef(false);
   const completionStage = useRef(0);
+  const analyticsCompletionCaptured = useRef(false);
+  const analyticsStarted = useRef(false);
+  const analyticsLifecycleEnded = useRef(false);
+  const analyticsStartedAt = useRef(Date.now());
   const completionSoundPlayed = useRef(false);
   const startTime = useRef(Date.now());
   const foundRef = useRef(foundWords);
   foundRef.current = foundWords;
+  const analyticsPuzzleType = onboarding ? 'onboarding' : daily ? 'daily' : 'standard';
+  const recordAbandonment = useCallback(() => {
+    if (!analyticsStarted.current || analyticsLifecycleEnded.current) return;
+    analyticsLifecycleEnded.current = true;
+    trackAnalyticsEvent('puzzle_abandoned', {
+      mode,
+      puzzle_type: analyticsPuzzleType,
+      elapsed_seconds: Math.max(0, Math.floor((Date.now() - analyticsStartedAt.current) / 1000)),
+    });
+  }, [analyticsPuzzleType, mode]);
+  useEffect(() => {
+    if (analyticsStarted.current) return;
+    analyticsStarted.current = true;
+    analyticsStartedAt.current = Date.now();
+    trackAnalyticsEvent('puzzle_started', { mode, puzzle_type: analyticsPuzzleType });
+    if (analyticsPuzzleType === 'daily') trackAnalyticsEvent('daily_puzzle_started', {});
+  }, [analyticsPuzzleType, mode]);
+  useEffect(
+    () => navigation.addListener('beforeRemove', recordAbandonment),
+    [navigation, recordAbandonment],
+  );
   const hintAd = useRewardedAd('puzzle-hints');
   // Only the focused, mounted, unfinished puzzle may receive a rewarded-hint grant.
   const activePuzzleKey = useRef<string | null>(null);
@@ -270,10 +297,19 @@ function GameSession({ params }: { params: GameParams }) {
         if (completionStage.current < 1) {
           const awarded = await completeOnboardingStep(requestedStep);
           if (!awarded) {
+            analyticsLifecycleEnded.current = true;
             router.replace('/');
             return;
           }
           completionStage.current = 1;
+          trackAnalyticsEvent('coins_earned', { amount: 10, source: 'onboarding' });
+          trackAnalyticsEvent('puzzle_completed', {
+            mode,
+            puzzle_type: 'onboarding',
+            duration_seconds: finalTime,
+          });
+          analyticsLifecycleEnded.current = true;
+          if (requestedStep === 5) trackAnalyticsEvent('onboarding_completed', {});
         }
         router.replace({ pathname: '/results', params: { onboardingStep: String(requestedStep), score: String(finalScore), time: String(finalTime) } });
         return;
@@ -287,11 +323,22 @@ function GameSession({ params }: { params: GameParams }) {
         if (completionStage.current < 1) {
           const awarded = await completeDailyPuzzle(rawDailyDate);
           if (!awarded) {
+            analyticsLifecycleEnded.current = true;
             if (router.canGoBack()) router.back();
             else router.replace('/daily');
             return;
           }
           completionStage.current = 1;
+          trackAnalyticsEvent('coins_earned', { amount: 20, source: 'daily_puzzle' });
+          trackAnalyticsEvent('puzzle_completed', {
+            mode: 'classic',
+            puzzle_type: 'daily',
+            duration_seconds: finalTime,
+          });
+          trackAnalyticsEvent('daily_puzzle_completed', {
+            duration_seconds: finalTime,
+          });
+          analyticsLifecycleEnded.current = true;
         }
         router.replace({ pathname: '/results', params: { dailyDate: rawDailyDate, score: String(finalScore), time: String(finalTime) } });
         return;
@@ -299,6 +346,7 @@ function GameSession({ params }: { params: GameParams }) {
       if (completionStage.current < 1) {
         await awardCoins(50);
         completionStage.current = 1;
+        trackAnalyticsEvent('coins_earned', { amount: 50, source: 'puzzle_completion' });
       }
       if (completionStage.current < 2) {
         await completeLevel(category.id);
@@ -308,15 +356,25 @@ function GameSession({ params }: { params: GameParams }) {
           playSound('complete');
         }
       }
+      if (!analyticsCompletionCaptured.current) {
+        analyticsCompletionCaptured.current = true;
+        analyticsLifecycleEnded.current = true;
+        trackAnalyticsEvent('puzzle_completed', {
+          mode,
+          puzzle_type: 'standard',
+          duration_seconds: finalTime,
+        });
+      }
       if (completionStage.current < 3) {
         await rewardGateway.onPuzzleCompleted({ puzzleId: puzzle.id, categoryId: category.id, mode, score: finalScore });
         completionStage.current = 3;
+        trackAnalyticsEvent('dumpling_awarded', { source: 'puzzle_completion' });
       }
       router.replace({ pathname: '/reward', params: { categoryId: category.id, mode, score: String(finalScore), time: String(finalTime), puzzleId: puzzle.id } });
     } catch {
       setFinishError(true);
     }
-  }, [awardCoins, category.id, completeLevel, completeOnboardingStep, completeDailyPuzzle, daily, mode, onboarding, puzzle.id, rawDailyDate, requestedStep, router, score, timeLeft]);
+  }, [awardCoins, category.id, completeLevel, completeOnboardingStep, completeDailyPuzzle, daily, mode, onboarding, puzzle.id, puzzle.words.length, rawDailyDate, requestedStep, router, score, timeLeft]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -326,6 +384,7 @@ function GameSession({ params }: { params: GameParams }) {
         if (value <= 1) {
           clearInterval(timer);
           playSound('gameOver');
+          recordAbandonment();
           router.replace({ pathname: '/results', params: { categoryId: category.id, mode, score: String(score), time: '120', gameOver: '1' } });
           return 0;
         }
@@ -334,7 +393,7 @@ function GameSession({ params }: { params: GameParams }) {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [category.id, mode, router, score]);
+  }, [category.id, mode, recordAbandonment, router, score]);
 
   useEffect(() => { if (foundWords.length === puzzle.words.length) void finish(); }, [finish, foundWords.length, puzzle.words.length]);
 
@@ -444,6 +503,7 @@ function GameSession({ params }: { params: GameParams }) {
     hintTimeout.current = timer;
     setHints(value => Math.max(0, value - 1));
     setHintCells(cells);
+    trackAnalyticsEvent('hint_used', { game_mode: mode });
     playSound('hint');
   };
 

@@ -72,6 +72,7 @@ function rewardHarness() {
     if (name === '@/services/dumplingRewards') return { getPendingReward: () => pending, collectReward() { throw Error('Not part of chest entry'); } };
     if (name === '@/services/dumplingAudio') return { stopDumplingSounds() {} };
     if (name === '@/services/audio') return { playSound() {} };
+    if (name === '@/services/analytics') return { trackAnalyticsEvent() {} };
     if (name === '@/constants/homePalette') return { homeColors: {} };
     throw Error(name);
   };

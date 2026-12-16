@@ -78,7 +78,14 @@ test('existing Settings renders audio controls and the Information & Support sec
   const { AudioSettingsModal } = load('components/AudioSettingsModal.tsx', {
     'react-native': {
       Modal: host('div'), View: host('div'), ScrollView: host('div'), Text: host('span'), Pressable,
+      Switch: host('input'),
       StyleSheet: { create: s => s, absoluteFill: {} },
+    },
+    '@/context/AnalyticsConsentProvider': {
+      useAnalyticsConsent: () => ({
+        granted: false, hydrated: true, saving: false, error: null,
+        setGranted: async () => true,
+      }),
     },
     '@/constants/homePalette': { homeColors: {} },
     '@/components/GameUI': { SoftButton: host('button') },

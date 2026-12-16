@@ -9,6 +9,7 @@ function harness(options = {}) {
   const events = { LOADED: 'loaded', CLOSED: 'closed', ERROR: 'error', EARNED_REWARD: 'earned', OPENED: 'opened', IMPRESSION: 'impression' };
   const stats = { gather: 0, cached: 0, initialized: 0, privacyForms: 0 };
   const logs = [];
+  const analytics = [];
   const clock = { now: Date.now() };
   const timers = [];
   const schedule = options.fakeTimers
@@ -89,6 +90,9 @@ function harness(options = {}) {
     if (name === 'react-native') return { Platform: { OS: 'android' } };
     if (name === 'expo-constants') return { __esModule: true, default: { executionEnvironment: 'standalone' }, ExecutionEnvironment: { StoreClient: 'storeClient' } };
     if (name === './adConfig') return { ANDROID_AD_UNITS: { banner: 'live-banner', interstitial: 'live-interstitial', rewarded: 'live-rewarded' }, REWARDED_COINS: 50, INTERSTITIAL_EVERY_PUZZLES: 3, MIN_INTERSTITIAL_INTERVAL_MS: 120000 };
+    if (name === './analytics') return {
+      trackAnalyticsEvent: (event, properties) => analytics.push({ event, properties }),
+    };
     if (name === 'react-native-google-mobile-ads') return sdk;
     if (name === './adDiagnostics') {
       const diagnostics = { exports: {} };
@@ -105,7 +109,7 @@ function harness(options = {}) {
   new Function('require', 'module', 'exports', '__DEV__', 'setTimeout', 'clearTimeout', 'Date', code)(
     mockRequire, module, module.exports, options.dev ?? true, schedule, cancel, Clock,
   );
-  return { ads: module.exports, created, events, stats, timers, logs, clock };
+  return { ads: module.exports, created, events, stats, timers, logs, clock, analytics };
 }
 
 test('refreshes UMP consent before SDK initialization or ad loading', async () => {
@@ -258,6 +262,38 @@ test('a failed coin save does not claim a successful reward', async () => {
   created.rewarded[0].emit(events.EARNED_REWARD);
   created.rewarded[0].emit(events.CLOSED);
   assert.equal(await pending, 'save-failed');
+});
+
+test('rewarded ad analytics are deduplicated and coins follow successful persistence', async () => {
+  const { ads, created, events, analytics } = harness();
+  await ads.prepareAds();
+  const savedAmounts = [];
+  const pending = ads.watchRewardedForCoins(async amount => { savedAmounts.push(amount); });
+  const ad = created.rewarded[0];
+  ad.emit(events.IMPRESSION);
+  ad.emit(events.IMPRESSION);
+  ad.emit(events.EARNED_REWARD);
+  ad.emit(events.EARNED_REWARD);
+  ad.emit(events.CLOSED);
+  assert.equal(await pending, 'earned');
+  assert.deepEqual(savedAmounts, [50]);
+  assert.deepEqual(analytics, [
+    { event: 'rewarded_ad_requested', properties: { placement: 'results-coins' } },
+    { event: 'rewarded_ad_impression', properties: { placement: 'results-coins' } },
+    { event: 'rewarded_ad_earned', properties: { placement: 'results-coins' } },
+    { event: 'coins_earned', properties: { amount: 50, source: 'rewarded_ad' } },
+  ]);
+});
+
+test('unavailable rewarded ads record a bounded reason and never grant coins', async () => {
+  const { ads, analytics } = harness({
+    info: { canRequestAds: false, privacyOptionsRequirementStatus: 'REQUIRED' },
+  });
+  assert.equal(await ads.watchRewardedForCoins(async () => { throw new Error('must not run'); }), 'unavailable');
+  assert.deepEqual(analytics, [
+    { event: 'rewarded_ad_requested', properties: { placement: 'results-coins' } },
+    { event: 'rewarded_ad_failed', properties: { placement: 'results-coins', reason: 'unavailable' } },
+  ]);
 });
 
 function benefits() {

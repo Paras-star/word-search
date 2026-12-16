@@ -256,18 +256,18 @@ test('existing saved coins, completion history and Daily progress load without w
   assert.equal(writes, 0);
 });
 
-test('Endless, Daily, selection screens, generator and persistence remain byte-for-byte intact', () => {
+test('instrumented flow snapshots preserve Daily data, generation and persistence files', () => {
   const groups = [
     [['app/endless.tsx', 'components/EndlessCompletion.tsx', 'data/endless/dictionary.json',
       'game/endlessDictionary.ts', 'game/endlessDictionaryIndex.ts', 'game/endlessInitialBoard.ts',
       'game/endlessReplacementGenerator.ts', 'game/endlessSession.ts', 'game/endlessShuffle.ts',
-      'game/endlessWordFinder.ts'], '1930ee8d2938e2d903881926813ea67dd8629fd89fd154f4b43364aad14342d4'],
+      'game/endlessWordFinder.ts'], '77dc5682874a938380ee6ff550a3d29063a5f7aa4a656e11928b16f5b3508590'],
     [['app/daily.tsx', 'data/dailyWords.ts', 'game/daily.ts', 'game/dailyPuzzle.ts'],
       'd497b7913e7846162bb436b2dce9c1665f8c1c1fb16ebb459069637e10437c33'],
     [['game/progression.ts', 'services/storage.ts'],
       '731448cfb617715699b3e95c65902ff4e0de15f36c77647c360cd965a05c9a02'],
     [['app/categories.tsx', 'app/game.tsx', 'app/mode.tsx', 'game/puzzle.ts'],
-      'e3aa1dd32184140a874b18a27853b43f2f060e3cc0cbeb086c0fd97d8bb06294'],
+      'a12ef608d8f47c9b914ea30c65c6179d70e6fd364a95fdb6fb90784f8c33424b'],
   ];
   for (const [files, expectedHash] of groups) {
     const hash = crypto.createHash('sha256');

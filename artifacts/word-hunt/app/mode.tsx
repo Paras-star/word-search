@@ -8,6 +8,7 @@ import { isCategoryUnlocked } from '@/game/progression';
 import { useGame } from '@/context/GameProvider';
 import { prepareAnimalBackground } from '@/services/animalBackgroundPreparation';
 import { playSound } from '@/services/audio';
+import { trackAnalyticsEvent } from '@/services/analytics';
 
 const BACKGROUND = require('../assets/images/backgrounds/mode-selection-background.png');
 const CLASSIC = require('../assets/images/classic-mode-button.png');
@@ -33,7 +34,10 @@ export default function ModeScreen() {
       console.warn('[Word Hunt background] Animals preparation failed.', error);
     });
   }, [categoryId, hydrated, onboardingStep]);
-  const start = (mode: 'classic' | 'time') => router.replace({ pathname: '/game', params: { categoryId: category.id, mode, seed: `${Date.now()}` } });
+  const start = (mode: 'classic' | 'time') => {
+    trackAnalyticsEvent('mode_selected', { mode });
+    router.replace({ pathname: '/game', params: { categoryId: category.id, mode, seed: `${Date.now()}` } });
+  };
   if (!hydrated) return null;
   if (onboardingStep < 6) {
     return <Redirect href={{ pathname: '/game', params: { onboardingStep: String(onboardingStep) } }} />;

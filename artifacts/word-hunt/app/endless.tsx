@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Screen, SoftButton } from '@/components/GameUI';
 import EndlessCompletion from '@/components/EndlessCompletion';
@@ -33,6 +33,7 @@ import type { EndlessCell } from '@/game/endlessWordFinder';
 import { gridCellFromPoint, lineCells, type GridBounds } from '@/game/puzzle';
 import { responsiveGridSize } from '@/game/responsiveGridLayout';
 import { playSound } from '@/services/audio';
+import { trackAnalyticsEvent } from '@/services/analytics';
 import { createSessionCreditReward } from '@/services/rewardedBenefits';
 import type { RewardedUiStatus } from '@/hooks/useRewardedAd';
 
@@ -231,6 +232,7 @@ function EndlessRewardButton({
 
 export default function EndlessScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const hintAd = useRewardedAd('endless-hints');
@@ -266,6 +268,8 @@ export default function EndlessScreen() {
   const [results, setResults] = useState<EndlessSessionResult | null>(null);
 
   const sessionRef = useRef<EndlessSession | null>(null);
+  const analyticsSessionStartedAt = useRef<number | null>(null);
+  const analyticsSessionEnded = useRef(false);
   const selectedCellsRef = useRef<EndlessCell[]>([]);
   const hintCreditsRef = useRef(INITIAL_HINT_CREDITS);
   const shuffleCreditsRef = useRef(INITIAL_SHUFFLE_CREDITS);
@@ -287,6 +291,8 @@ export default function EndlessScreen() {
       try {
         const initial = createInitialEndlessSession(ENDLESS_DICTIONARY);
         sessionRef.current = initial.session;
+        analyticsSessionStartedAt.current = Date.now();
+        trackAnalyticsEvent('endless_session_started', {});
         setGrid(initial.session.board);
         setSessionStats(initial.session.stats);
         setReady(true);
@@ -319,6 +325,34 @@ export default function EndlessScreen() {
     hintActiveRef.current = false;
     setHintedCells([]);
   }, []);
+
+  const recordSessionEnd = useCallback((durationSeconds?: number) => {
+    if (!sessionRef.current || analyticsSessionEnded.current) return;
+    analyticsSessionEnded.current = true;
+    const elapsed = analyticsSessionStartedAt.current === null
+      ? 0
+      : Math.floor((Date.now() - analyticsSessionStartedAt.current) / 1000);
+    trackAnalyticsEvent('endless_session_ended', {
+      duration_seconds: Math.max(0, Math.min(86_400, durationSeconds ?? elapsed)),
+    });
+  }, []);
+
+  const finishSession = useCallback(() => {
+    const session = sessionRef.current;
+    if (!session || finishedRef.current) return;
+    finishedRef.current = true;
+    clearHint();
+    selectedCellsRef.current = [];
+    setSelectedCells([]);
+    const result = session.end();
+    recordSessionEnd(result.durationSeconds);
+    setResults(result);
+  }, [clearHint, recordSessionEnd]);
+
+  useEffect(
+    () => navigation.addListener('beforeRemove', () => recordSessionEnd()),
+    [navigation, recordSessionEnd],
+  );
 
   const cellFromEvent = useCallback((event: GestureResponderEvent): EndlessCell | null => {
     if (replacingRef.current || finishedRef.current || rewardActionActiveRef.current) return null;
@@ -401,6 +435,7 @@ export default function EndlessScreen() {
       hintTimer.current = null;
     }, HINT_PREVIEW_MS);
     showFeedback('Follow the highlighted letters.', true);
+    trackAnalyticsEvent('hint_used', { game_mode: 'endless' });
     playSound('tap');
   }, [ready, showFeedback]);
 
@@ -436,6 +471,7 @@ export default function EndlessScreen() {
 
       shuffleCreditsRef.current -= 1;
       setShuffleCredits(shuffleCreditsRef.current);
+      trackAnalyticsEvent('shuffle_used', {});
       setGrid(session.board);
       setSelectedCells([]);
       selectedCellsRef.current = [];
@@ -601,20 +637,16 @@ export default function EndlessScreen() {
   }), [cellFromEvent, endSelection, grantSelection, ready, updateSelection]);
 
   const endSession = useCallback(() => {
-    const session = sessionRef.current;
-    if (!session || replacingRef.current || finishedRef.current) return;
-    finishedRef.current = true;
-    clearHint();
-    selectedCellsRef.current = [];
-    setSelectedCells([]);
-    setResults(session.end());
+    if (replacingRef.current || finishedRef.current) return;
+    finishSession();
     playSound('tap');
-  }, [clearHint]);
+  }, [finishSession]);
 
   const returnToHome = useCallback(() => {
     playSound('tap');
+    recordSessionEnd();
     router.replace('/');
-  }, [router]);
+  }, [recordSessionEnd, router]);
 
   if (results) {
     return <EndlessCompletion result={results} onHome={returnToHome} />;

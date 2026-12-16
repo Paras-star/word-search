@@ -16,6 +16,7 @@ import { AdBanner } from '@/components/AdBanner';
 import { warmNightBackground } from '@/services/nightBackgroundPreparation';
 import { warmChestScenery } from '@/services/chestSceneryPreparation';
 import { scheduleHomeChestSceneryPreparation } from '@/services/homeChestSceneryPreparation';
+import { trackAnalyticsEvent } from '@/services/analytics';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -90,7 +91,14 @@ export default function HomeScreen() {
         loading={coinAd.loading}
         status={coinAd.status}
         onDismiss={coinAd.dismiss}
-        onPress={() => { playSound('tap'); void coinAd.watch(createCoinReward(awardCoins)); }}
+        onPress={() => {
+          playSound('tap');
+          const reward = createCoinReward(async (amount) => {
+            await awardCoins(amount);
+            trackAnalyticsEvent('coins_earned', { amount, source: 'rewarded_ad' });
+          });
+          void coinAd.watch(reward);
+        }}
         accessibilityLabel={`Free coins: watch an ad for ${HOME_REWARDED_COINS} coins`}
         style={styles.freeCoins}
         testID="home-rewarded-coins-button"

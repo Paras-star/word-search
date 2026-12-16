@@ -4,6 +4,7 @@ import {
   ANDROID_AD_UNITS, INTERSTITIAL_EVERY_PUZZLES, MIN_INTERSTITIAL_INTERVAL_MS, REWARDED_COINS,
 } from './adConfig';
 import { adErrorCode, adTimer, logAd } from './adDiagnostics';
+import { trackAnalyticsEvent } from './analytics';
 
 type AdsSdk = typeof import('react-native-google-mobile-ads');
 type Interstitial = ReturnType<AdsSdk['InterstitialAd']['createForAdRequest']>;
@@ -422,8 +423,10 @@ export async function watchRewarded(
   onEarned: () => void | boolean | Promise<void | boolean>,
   placement: RewardPlacement = 'results-coins',
 ): Promise<WatchResult> {
+  trackAnalyticsEvent('rewarded_ad_requested', { placement });
   const ads = getSdk();
   if (!ads || !isRewardedReady() || !rewarded) {
+    trackAnalyticsEvent('rewarded_ad_failed', { placement, reason: 'unavailable' });
     logAd('rewarded-unavailable', { placement, ready: rewardedReady, watching });
     void prepareAds();
     return 'unavailable';
@@ -439,6 +442,7 @@ export async function watchRewarded(
   return new Promise<WatchResult>((resolve) => {
     let earned = false;
     let done = false;
+    let impressionRecorded = false;
     let save: Promise<WatchResult> | null = null;
     const removers: (() => void)[] = [];
     const finish = async (reason: string) => {
@@ -450,6 +454,14 @@ export async function watchRewarded(
       logAd('rewarded-dismissed', { reason, earned, placement });
       // Keep the presentation guard until the earned benefit has been saved.
       const result = earned && save ? await save : reason === 'dismissed' ? 'closed' : 'unavailable';
+      if (result !== 'earned') {
+        const failureReason = result === 'save-failed' ? 'save_failed'
+          : result === 'cancelled' ? 'cancelled'
+            : reason === 'timeout' ? 'timeout'
+              : reason === 'show-error' ? 'error'
+                : result === 'closed' ? 'closed' : 'unavailable';
+        trackAnalyticsEvent('rewarded_ad_failed', { placement, reason: failureReason });
+      }
       watching = false;
       notify();
       void prepareAds();
@@ -458,6 +470,7 @@ export async function watchRewarded(
     removers.push(ad.addAdEventListener(ads.RewardedAdEventType.EARNED_REWARD, () => {
       if (earned || done) return;
       earned = true;
+      trackAnalyticsEvent('rewarded_ad_earned', { placement });
       logAd('reward-earned', { placement });
       // Observe failed persistence immediately; duplicate SDK callbacks are ignored.
       save = Promise.resolve().then(onEarned).then(
@@ -471,7 +484,12 @@ export async function watchRewarded(
       void finish('show-error');
     }));
     removers.push(ad.addAdEventListener(ads.AdEventType.OPENED, () => logAd('opened', { kind: 'rewarded' })));
-    removers.push(ad.addAdEventListener(ads.AdEventType.IMPRESSION, () => logAd('impression', { kind: 'rewarded' })));
+    removers.push(ad.addAdEventListener(ads.AdEventType.IMPRESSION, () => {
+      if (impressionRecorded) return;
+      impressionRecorded = true;
+      trackAnalyticsEvent('rewarded_ad_impression', { placement });
+      logAd('impression', { kind: 'rewarded' });
+    }));
     const timeout = adTimer(() => { void finish('timeout'); }, 120_000);
     try {
       void ad.show().catch((error: unknown) => {
@@ -488,4 +506,7 @@ export async function watchRewarded(
 // The existing Results reward remains 50 coins; new placements choose their
 // benefit through watchRewarded without introducing a second SDK/ad unit.
 export const watchRewardedForCoins = (awardCoins: (amount: number) => Promise<void>) =>
-  watchRewarded(() => awardCoins(REWARDED_COINS), 'results-coins');
+  watchRewarded(async () => {
+    await awardCoins(REWARDED_COINS);
+    trackAnalyticsEvent('coins_earned', { amount: REWARDED_COINS, source: 'rewarded_ad' });
+  }, 'results-coins');

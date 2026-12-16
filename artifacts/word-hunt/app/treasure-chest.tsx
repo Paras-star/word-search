@@ -10,6 +10,7 @@ import { DUMPLING_BY_ID, type Dumpling } from '@/data/dumplings';
 import { useGame } from '@/context/GameProvider';
 import { stopDumplingSounds } from '@/services/dumplingAudio';
 import { TREASURE_CHEST_COST } from '@/services/treasureChest';
+import { trackAnalyticsEvent } from '@/services/analytics';
 
 type Phase = 'ready' | 'processing' | 'animating' | 'done';
 
@@ -61,6 +62,12 @@ export default function TreasureChestScreen() {
     try {
       const result = await game.purchaseTreasureChest(requestId);
       purchased.current = true;
+      trackAnalyticsEvent('coins_spent', { amount: TREASURE_CHEST_COST, source: 'treasure_chest' });
+      trackAnalyticsEvent('dumpling_awarded', { source: 'treasure_chest' });
+      trackAnalyticsEvent('dumpling_collected', {
+        source: 'treasure_chest',
+        duplicate: result.isDuplicate,
+      });
       if (!mounted.current) return;
       const d = DUMPLING_BY_ID[result.reward.dumplingId];
       setIsDuplicate(result.isDuplicate);

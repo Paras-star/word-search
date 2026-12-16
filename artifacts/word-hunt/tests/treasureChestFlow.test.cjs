@@ -118,6 +118,7 @@ function harness(platform, balance = 1400, hydrated = true, canGoBack = true) {
     if (name === '@/constants/homePalette') return { homeColors: { goldSoft: '#FFF0D0' } };
     if (name === '@/services/dumplingAudio') return { stopDumplingSounds() {} };
     if (name === '@/services/treasureChest') return { TREASURE_CHEST_COST: 700 };
+    if (name === '@/services/analytics') return { trackAnalyticsEvent() {} };
     if (name.endsWith('.png')) return name;
     throw Error(name);
   }, module, module.exports);

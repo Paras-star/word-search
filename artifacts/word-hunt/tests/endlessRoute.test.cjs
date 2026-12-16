@@ -36,7 +36,7 @@ test('the session route guards completion and always returns directly to Home', 
   assert.match(route, /testID="endless-end-session"/);
   assert.match(route, /testID="endless-feedback"/);
   assert.match(route, /disabled=\{replacing\}/);
-  assert.match(route, /finishedRef\.current = true;[\s\S]*setResults\(session\.end\(\)\)/);
+  assert.match(route, /finishedRef\.current = true;[\s\S]*const result = session\.end\(\);[\s\S]*setResults\(result\)/);
   assert.match(route, /const returnToHome = useCallback/);
   assert.ok(route.includes(`router.replace('/')`));
   assert.match(route, /accessibilityLabel="Back to Home"/);
