@@ -54,3 +54,4 @@ The user requested a complete Word Hunt Phase 1 implementation without the futur
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See `artifacts/word-hunt/docs/posthog-analytics.md` for the PostHog integration, event contract, privacy decisions, and verification status
