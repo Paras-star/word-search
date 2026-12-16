@@ -15,6 +15,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { GameProvider } from '@/context/GameProvider';
 import { AnalyticsConsentProvider } from '@/context/AnalyticsConsentProvider';
+import { FirstLaunchTermsGate } from '@/components/FirstLaunchTermsGate';
 import { prepareAds } from '@/services/ads';
 import { AppState, Platform } from 'react-native';
 import { Image as NativeImage } from 'react-native';
@@ -101,15 +102,17 @@ export default function RootLayout() {
     <AnalyticsConsentProvider>
       <SafeAreaProvider>
         <ErrorBoundary>
-          <QueryClientProvider client={queryClient}>
-            <GameProvider>
-              <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={unlockAudioFromGesture}>
-                <KeyboardProvider>
-                  <RootLayoutNav />
-                </KeyboardProvider>
-              </GestureHandlerRootView>
-            </GameProvider>
-          </QueryClientProvider>
+          <FirstLaunchTermsGate>
+            <QueryClientProvider client={queryClient}>
+              <GameProvider>
+                <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={unlockAudioFromGesture}>
+                  <KeyboardProvider>
+                    <RootLayoutNav />
+                  </KeyboardProvider>
+                </GestureHandlerRootView>
+              </GameProvider>
+            </QueryClientProvider>
+          </FirstLaunchTermsGate>
         </ErrorBoundary>
       </SafeAreaProvider>
     </AnalyticsConsentProvider>

@@ -534,7 +534,6 @@ test('the app has a settings consent control and emits every approved event at a
   const settings = fs.readFileSync(path.join(root, 'components/AudioSettingsModal.tsx'), 'utf8');
   assert.match(settings, /testID="analytics-consent-switch"/);
   assert.match(settings, /useAnalyticsConsent/);
-  assert.match(settings, /off by default/i);
   assert.match(settings, /no name, email, or account/i);
   assert.match(settings, /persistent pseudonymous ID/i);
   assert.match(settings, /turn analytics off at any time/i);

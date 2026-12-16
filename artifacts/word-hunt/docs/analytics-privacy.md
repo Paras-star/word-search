@@ -1,7 +1,10 @@
 # Word Hunt analytics privacy behavior
 
-- Analytics is optional and starts disabled. Only events that pass the app's
-  explicit schema are captured after a saved or newly granted choice.
+- Analytics requires a saved or newly granted preference. Accepting the
+  first-launch Terms and Conditions notice grants analytics; the separate
+  Settings preference can disable it later and remains disabled across launches.
+  The Terms acceptance flag never overrides a later opt-out. Only events that
+  pass the app's explicit schema are captured.
 - Web PostHog events pass through the SDK's supported `before_send` hook. It
   removes URL, referrer, path, host, and session-entry properties, including
   `$session_entry_url`, plus device details such as model, manufacturer,

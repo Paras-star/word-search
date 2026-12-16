@@ -49,7 +49,7 @@ export function AudioSettingsModal({ visible, onClose }: { visible: boolean; onC
             <View style={styles.analyticsCopy}>
               <Text style={styles.analyticsLabel}>Share game activity</Text>
               <Text style={styles.analyticsDescription}>
-                Optional and off by default. No name, email, or account is required. Events may be linked by a persistent pseudonymous ID. You can turn analytics off at any time. Events already queued while offline may still be sent after opt-out.
+                No name, email, or account is required. Events may be linked by a persistent pseudonymous ID. You can turn analytics off at any time. Events already queued while offline may still be sent after opt-out.
               </Text>
             </View>
             <Switch

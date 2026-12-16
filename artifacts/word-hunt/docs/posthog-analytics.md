@@ -26,9 +26,16 @@ document.
 - `context/AnalyticsConsentProvider.tsx` loads the choice through
   `services/analyticsConsentStorage.ts`. The Settings screen exposes the
   “Share game activity” switch in `components/AudioSettingsModal.tsx`.
-- Consent begins as off. The saved choice is stored with AsyncStorage and is
-  applied after the provider hydrates. Analytics initialization happens only
-  after consent is granted.
+- The first-launch Terms and Conditions notice has its own AsyncStorage
+  acceptance flag. The shared app gate waits for both that flag and analytics
+  consent to hydrate before it mounts game routes.
+- Accepting the notice saves Terms acceptance first, then grants analytics
+  through `AnalyticsConsentProvider`. The analytics choice remains a separate
+  AsyncStorage preference. A later Settings opt-out remains saved and is not
+  overridden by the Terms acceptance flag.
+- Analytics stays off until a saved analytics preference grants it. On a new
+  installation, accepting the first-launch notice grants analytics; returning
+  players with no Terms flag see the notice once after updating.
 - `services/analytics.ts` queues a small number of validated events during
   initialization, blocks capture without consent, and serializes opt-in/opt-out
   transitions. `services/analyticsEvents.ts` rejects event names, missing or
@@ -45,9 +52,9 @@ document.
 
 ## Privacy configuration and decisions
 
-- Analytics remains **off by default**. The owner is still reviewing whether to
-  change that decision. Do not change the consent default without explicit
-  instruction.
+- A first-launch acceptance grants analytics, while the Settings switch can
+  disable it later. The Terms acceptance flag and analytics preference are
+  independent; never infer a later analytics choice from the Terms flag.
 - Opt-out blocks new application events and calls the platform SDK's opt-out
   API. It does not guarantee deletion or cancellation of events already queued
   by the SDK.
@@ -128,10 +135,12 @@ call sites are in `app/game.tsx`, `app/endless.tsx`, `app/mode.tsx`,
 
 ## Verification record
 
-- Current automated verification: `node --test tests/analytics.test.cjs`
-  passed all 13 tests; `pnpm --filter @workspace/word-hunt run typecheck`
-  passed. The tests cover consent gating, the allowlist, adapter configuration,
-  metadata filtering, and native offline queue behavior.
+- Current automated verification: `node --test tests/analytics.test.cjs
+  tests/firstLaunchTerms.test.cjs` passed all 25 tests;
+  `pnpm --filter @workspace/word-hunt run typecheck` passed; the production web
+  export completed. The tests cover consent gating, first-launch acceptance,
+  restart/update persistence, the allowlist, adapter configuration, metadata
+  filtering, and native offline queue behavior.
 - Historical manual check reported by the project owner: real events appeared
   in PostHog Preview for Classic Mode, onboarding, hints, dumpling rewards,
   coins, and Endless Hunt. The owner also reported testing opt-out and seeing no
@@ -152,7 +161,8 @@ call sites are in `app/game.tsx`, `app/endless.tsx`, `app/mode.tsx`,
 
 ## Development restrictions
 
-- Keep analytics off by default until the owner explicitly decides otherwise.
+- Keep first-launch consent and the later Settings opt-out behavior unchanged
+  unless the owner explicitly requests a product-policy change.
 - Do not enable Session Replay or add OpenTelemetry.
 - Do not change gameplay, scoring, rewards, ads, or onboarding as part of
   analytics work.
