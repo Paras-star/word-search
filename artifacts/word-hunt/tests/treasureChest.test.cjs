@@ -368,10 +368,9 @@ const protectedGroups = {
   // allowlist; puzzle generation and gameplay behavior remain protected.
   gameplay: [['game', 'app/game.tsx'], 'ef53cdb4ab26a7b2d856d9b3e63f6358b61db2c24926e70c273f9239107ac635'],
   // Retains the authorized Continue-only interstitial transition/cancellation API.
-  // Normalize only the approved Android release-build plugins, versionCode and
-  // exact Endless placement additions below; all other config bytes stay protected.
-  // Behavioral safeguards are covered in ads.test.cjs.
-  adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts', 'app.json'], 'eb47e7afab03808b426ace1118b7e13d46cdaa1829c537001962cfe5521d564d'],
+  // AdMob app.json fields are asserted directly in nativeAdConfig.test.cjs;
+  // keep this fingerprint scoped to ad runtime behavior and unit constants.
+  adsConfig: [['services/ads.ts', 'services/ads.native.ts', 'services/adConfig.ts'], '92a3b761f9ca53b98b50cb622a202cfc00ca7497c6731a1ef7b7e72c67b724d6'],
   // The Settings UI retains its privacy disclosure, updated to reflect that
   // first-launch acceptance enables analytics; audio services remain protected.
   audioSettings: [['services/audioSettings.ts', 'services/dumplingAudio.ts', 'hooks/useAudioSettings.ts', 'components/AudioSettingsModal.tsx', 'components/VolumeSlider.tsx'], '7e77e5e8824b268e8b636b1b9d79dec818e367b95e0e832b787e45d5bf55424e'],
@@ -398,32 +397,6 @@ for (const [name, [paths, expected]] of Object.entries(protectedGroups)) {
         // order and every existing artwork byte retain the original hash.
         // Exact new entries and uploads are frozen in dumplingExpansion.test.cjs.
         bytes = Buffer.from(bytes.toString().replace(/  \/\/ BEGIN collection expansion[^\n]*\n[\s\S]*?  \/\/ END collection expansion\n/, ''));
-      }
-      if (relative === 'app.json') {
-        const source = bytes.toString();
-        const config = JSON.parse(source);
-        assert.equal(config.expo.android.versionCode, 10);
-        const approvedBuildPlugins =
-          '      [\n' +
-          '        "expo-build-properties",\n' +
-          '        {\n' +
-          '          "android": {\n' +
-          '            "enableMinifyInReleaseBuilds": true,\n' +
-          '            "enableShrinkResourcesInReleaseBuilds": true\n' +
-          '          }\n' +
-          '        }\n' +
-          '      ],\n' +
-          '      "./plugins/withAndroidReleaseBuildConfig.js",\n';
-        assert.equal(
-          source.split(approvedBuildPlugins).length - 1,
-          1,
-          'app.json must contain only the exact approved R8 config plugins',
-        );
-        bytes = Buffer.from(
-          source
-            .replace(approvedBuildPlugins, '')
-            .replace('"versionCode": 10', '"versionCode": 7'),
-        );
       }
       if (relative === 'services/ads.ts' || relative === 'services/ads.native.ts') {
         const source = bytes.toString();

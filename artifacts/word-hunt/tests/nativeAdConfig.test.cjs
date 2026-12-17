@@ -14,13 +14,26 @@ test('Android release configuration includes the native SDK, App ID, rewarded un
   const plugin = app.expo.plugins.find(entry =>
     Array.isArray(entry) && entry[0] === 'react-native-google-mobile-ads');
   const appId = 'ca-app-pub-9827389269181842~4120089237';
-  const rewardedUnitId = 'ca-app-pub-9827389269181842/4711116175';
+  const adUnits = {
+    banner: 'ca-app-pub-9827389269181842/1228070692',
+    interstitial: 'ca-app-pub-9827389269181842/1693753369',
+    rewarded: 'ca-app-pub-9827389269181842/4711116175',
+  };
 
   assert.equal(pkg.dependencies['react-native-google-mobile-ads'], '17.2.0');
   assert.ok(plugin, 'Expo prebuild must include the Google Mobile Ads config plugin');
-  assert.equal(plugin[1].androidAppId, appId);
-  assert.equal(app['react-native-google-mobile-ads'].android_app_id, appId);
-  assert.match(adConfig, new RegExp(`rewarded:\\s*'${rewardedUnitId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`));
+  assert.deepEqual(plugin[1], {
+    androidAppId: appId,
+    delayAppMeasurementInit: true,
+  });
+  assert.deepEqual(app['react-native-google-mobile-ads'], {
+    android_app_id: appId,
+    delay_app_measurement_init: true,
+  });
+  for (const [kind, unitId] of Object.entries(adUnits)) {
+    const escapedId = unitId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(adConfig, new RegExp(`${kind}:\\s*'${escapedId}'`));
+  }
   assert.match(adConfig, /REWARDED_COINS\s*=\s*50/);
   assert.match(nativeService, /Platform\.OS !== 'android'/);
   assert.match(nativeService, /require\('react-native-google-mobile-ads'\)/);
