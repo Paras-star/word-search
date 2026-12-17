@@ -16,7 +16,7 @@ const {
 
 test('preserves app versions and retains the Android R8 mapping file', () => {
   assert.equal(appConfig.version, '2.0.0');
-  assert.equal(appConfig.android.versionCode, 10);
+  assert.equal(appConfig.android.versionCode, 11);
   assert.deepEqual(easConfig.build.production.buildArtifactPaths, [
     'android/app/build/outputs/mapping/release/mapping.txt',
   ]);
