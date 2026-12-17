@@ -350,7 +350,9 @@ const approvedEndlessGameplayAdditions = new Set([
 ]);
 const protectedGroups = {
   sounds: [['assets/sounds'], '3058dc05d908de8cf76afbbee5614ec973b8faaf1f80cd0c5e93006a3323b0e6'],
-  dumplings: [['assets/images/dumplings', 'data/dumplings.ts'], '3929ecc5225a9d7d0d4bfdffcedda08517997aa5c0c4e5423c5e77facef7a30f'],
+  // The five newly tracked PNGs are frozen here and by their per-file hashes
+  // in dumplingExpansion.test.cjs; existing catalog art remains unchanged.
+  dumplings: [['assets/images/dumplings', 'data/dumplings.ts'], 'ab80936f6a210aa622701e44c92c100802dc974a23ef7400f8b0d72772c596a2'],
   launcher: [['assets/launcher'], '136ee046e2237636381c94267ca00af85a447c1035dbd85d122b836c890191c9'],
   // Authorized expanded target layout for Anatomy, Emotions, Workshop and the
   // four appended levels, plus

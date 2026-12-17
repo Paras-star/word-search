@@ -19,11 +19,11 @@ const additions = [
   ['plum-velvet', 'Plum Velvet', 'Common', 'Common-Plum-Velvet_1795795943821.png', '12d41cb51217b616e194642ac91c452dd3a1781a04ca1f7522c5fa43c247bf46'],
   ['choco-drizzle', 'Choco Drizzle', 'Common', 'Common-Choco-Drizzle_1795795943821.png', '44973dca90fc06ec43824a27eb861c08725e1817de7178cfda61d2da889affcf'],
   ['lemon-zing', 'Lemon Zing', 'Common', 'Common-Lemon-Zing_1795795943820.png', 'dce849fdb3e853887a6346e5b413d62b0eb1efca91890be620184ac3e12e49ac'],
-  ['crystal-cyan', 'Crystal Cyan', 'Rare', 'Rare-Crystal-Cyan.png', '05d22bc1830c738b3192377c8dbfa1eb5974a510b8c8c99aa02e601e010c3a11'],
-  ['purple-haze', 'Purple Haze', 'Epic', 'Epic-Purple-Haze.png', '2314cc3779e5c6952aecbd206c7b521edbe4fa6dec5d39159948f9025954c5cc'],
-  ['phantom-red', 'Phantom Red', 'Epic', 'Epic-Phantom-Red.png', '6984bf6f503ebe804295bec5abe704596f935f81ed35017f2d2bfd0821aeb28a'],
-  ['glitter-purple', 'Glitter Purple', 'Legendary', 'Legendary-Glitter-Purple.png', 'a8a77a1e6d46f740882a4e5e8f80959e59fa418e5c46bf43b957f66a2d3a68bc'],
-  ['icy-sapphire', 'Icy Sapphire', 'Legendary', 'Legendary-Icy-Sapphire.png', '04c3df926aab5396590af39ecb391f46feb628746760bd19ab8cfb5c04ea0a15'],
+  ['crystal-cyan', 'Crystal Cyan', 'Rare', '../assets/images/dumplings/rare/crystal-cyan.png', '05d22bc1830c738b3192377c8dbfa1eb5974a510b8c8c99aa02e601e010c3a11'],
+  ['purple-haze', 'Purple Haze', 'Epic', '../assets/images/dumplings/epic/purple-haze.png', '2314cc3779e5c6952aecbd206c7b521edbe4fa6dec5d39159948f9025954c5cc'],
+  ['phantom-red', 'Phantom Red', 'Epic', '../assets/images/dumplings/epic/phantom-red.png', '6984bf6f503ebe804295bec5abe704596f935f81ed35017f2d2bfd0821aeb28a'],
+  ['glitter-purple', 'Glitter Purple', 'Legendary', '../assets/images/dumplings/legendary/glitter-purple.png', 'a8a77a1e6d46f740882a4e5e8f80959e59fa418e5c46bf43b957f66a2d3a68bc'],
+  ['icy-sapphire', 'Icy Sapphire', 'Legendary', '../assets/images/dumplings/legendary/icy-sapphire.png', '04c3df926aab5396590af39ecb391f46feb628746760bd19ab8cfb5c04ea0a15'],
 ];
 
 function harness() {
@@ -63,7 +63,8 @@ test('fifteen exact original PNGs are registered once with the required names, I
   assert.deepEqual(DUMPLINGS.slice(30).map(d => d.id), additions.map(([id]) => id));
   for (const [id, name, rarity, file, sha] of additions) {
     const d = DUMPLING_BY_ID[id];
-    assert.deepEqual(d, { id, name, rarity, asset: `../../../attached_assets/${file}` });
+    const asset = file.startsWith('../') ? file : `../../../attached_assets/${file}`;
+    assert.deepEqual(d, { id, name, rarity, asset });
     assert.equal(DUMPLINGS.filter(item => item.asset === d.asset).length, 1);
     const bytes = fs.readFileSync(path.resolve(root, 'data', d.asset));
     assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), sha, 'uploaded artwork is byte-identical');
@@ -71,6 +72,19 @@ test('fifteen exact original PNGs are registered once with the required names, I
     assert.equal(bytes[25], 6, 'original RGBA transparency is retained');
     assert.ok(bytes.readUInt32BE(16) > 0 && bytes.readUInt32BE(20) > 0);
   }
+});
+
+test('the five latest dumplings use app-local assets, not ignored attached_assets copies', () => {
+  const { DUMPLING_BY_ID } = harness().load('data/dumplings.ts');
+  const source = fs.readFileSync(path.join(root, 'data/dumplings.ts'), 'utf8');
+  for (const [id, , , asset] of additions.slice(10)) {
+    assert.ok(asset.startsWith('../assets/images/dumplings/'));
+    assert.equal(DUMPLING_BY_ID[id].asset, asset);
+    assert.ok(fs.existsSync(path.resolve(root, 'data', asset)), `Missing app-local artwork for ${id}`);
+    assert.ok(source.includes(`require('${asset}')`));
+  }
+  assert.doesNotMatch(source,
+    /attached_assets\/(?:Rare-Crystal-Cyan|Epic-Purple-Haze|Epic-Phantom-Red|Legendary-Glitter-Purple|Legendary-Icy-Sapphire)\.png/);
 });
 
 test('all new rewards can be earned, collected and reloaded while preserving all 30 legacy collectibles', async () => {

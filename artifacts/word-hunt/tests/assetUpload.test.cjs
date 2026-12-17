@@ -71,11 +71,6 @@ test('only approved reward and dumpling images are included from attached_assets
     'Common-Plum-Velvet_1795795943821.png',
     'Common-Choco-Drizzle_1795795943821.png',
     'Common-Lemon-Zing_1795795943820.png',
-    'Rare-Crystal-Cyan.png',
-    'Epic-Purple-Haze.png',
-    'Epic-Phantom-Red.png',
-    'Legendary-Glitter-Purple.png',
-    'Legendary-Icy-Sapphire.png',
   ].map(file => `attached_assets/${file}`));
   const files = fs.readdirSync(path.join(workspace, 'attached_assets'), { recursive: true })
     .map(file => `attached_assets/${file}`)
@@ -85,4 +80,28 @@ test('only approved reward and dumpling images are included from attached_assets
   const rules = fs.readFileSync(path.join(workspace, '.easignore'), 'utf8');
   assert.ok(rules.includes('/attached_assets/*'));
   assert.ok(rules.includes('/.git'));
+});
+
+test('the five latest dumplings are app-local, included, and no longer allowlisted from attached_assets', () => {
+  const expected = [
+    'artifacts/word-hunt/assets/images/dumplings/rare/crystal-cyan.png',
+    'artifacts/word-hunt/assets/images/dumplings/epic/purple-haze.png',
+    'artifacts/word-hunt/assets/images/dumplings/epic/phantom-red.png',
+    'artifacts/word-hunt/assets/images/dumplings/legendary/glitter-purple.png',
+    'artifacts/word-hunt/assets/images/dumplings/legendary/icy-sapphire.png',
+  ];
+  const referenced = new Set(runtimeAssets());
+  for (const file of expected) assert.ok(referenced.has(file), `Missing runtime asset reference: ${file}`);
+  assert.deepEqual([...excluded(expected)], [], 'tracked app artwork must remain in the EAS upload');
+
+  const rules = fs.readFileSync(path.join(workspace, '.easignore'), 'utf8');
+  for (const file of [
+    'Rare-Crystal-Cyan.png',
+    'Epic-Purple-Haze.png',
+    'Epic-Phantom-Red.png',
+    'Legendary-Glitter-Purple.png',
+    'Legendary-Icy-Sapphire.png',
+  ]) {
+    assert.ok(!rules.includes(`!/attached_assets/${file}`), `${file} must not be included from attached_assets`);
+  }
 });
