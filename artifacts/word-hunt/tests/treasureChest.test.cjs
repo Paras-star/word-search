@@ -362,7 +362,9 @@ const protectedGroups = {
   // introductory/Daily background is stripped below. The user also approved
   // presentation-only render isolation; selectionRendering.test.cjs separately
   // freezes the original input, timer, completion, hint, and generation logic.
-  gameplay: [['game', 'app/game.tsx'], '393b09c114f37b8165037e903129ce008a3a4f6c331e3055502c12839eb0d1c6'],
+  // The new category target layouts only extend the existing 16-word display
+  // allowlist; puzzle generation and gameplay behavior remain protected.
+  gameplay: [['game', 'app/game.tsx'], 'ef53cdb4ab26a7b2d856d9b3e63f6358b61db2c24926e70c273f9239107ac635'],
   // Retains the authorized Continue-only interstitial transition/cancellation API.
   // Normalize only the approved Android release-build plugins, versionCode and
   // exact Endless placement additions below; all other config bytes stay protected.

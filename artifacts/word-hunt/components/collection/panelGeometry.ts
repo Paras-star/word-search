@@ -22,9 +22,10 @@ export type PanelGeometry = {
 export const PANEL_GEOMETRY: Record<DumplingRarity, PanelGeometry> = {
   "Legendary": {
     "width": 507,
-    "height": 249,
+    "height": 365,
     "rows": [
-      3
+      3,
+      2
     ],
     "counter": {
       "x": 406,
@@ -71,15 +72,42 @@ export const PANEL_GEOMETRY: Record<DumplingRarity, PanelGeometry> = {
           "w": 69,
           "h": 21
         }
+      },
+      {
+        "cx": 185,
+        "dumplingTop": 220,
+        "dumplingSize": 78,
+        "pedestalTop": 283,
+        "pedestalBottom": 326,
+        "label": {
+          "x": 151,
+          "y": 304,
+          "w": 69,
+          "h": 21
+        }
+      },
+      {
+        "cx": 321,
+        "dumplingTop": 220,
+        "dumplingSize": 78,
+        "pedestalTop": 283,
+        "pedestalBottom": 326,
+        "label": {
+          "x": 287,
+          "y": 304,
+          "w": 69,
+          "h": 21
+        }
       }
     ]
   },
   "Epic": {
     "width": 515,
-    "height": 340,
+    "height": 443,
     "rows": [
       4,
-      1
+      1,
+      2
     ],
     "counter": {
       "x": 412,
@@ -152,15 +180,42 @@ export const PANEL_GEOMETRY: Record<DumplingRarity, PanelGeometry> = {
           "w": 59,
           "h": 18
         }
+      },
+      {
+        "cx": 205,
+        "dumplingTop": 301,
+        "dumplingSize": 67,
+        "pedestalTop": 355,
+        "pedestalBottom": 394,
+        "label": {
+          "x": 176,
+          "y": 374,
+          "w": 59,
+          "h": 18
+        }
+      },
+      {
+        "cx": 309,
+        "dumplingTop": 301,
+        "dumplingSize": 67,
+        "pedestalTop": 355,
+        "pedestalBottom": 394,
+        "label": {
+          "x": 280,
+          "y": 374,
+          "w": 59,
+          "h": 18
+        }
       }
     ]
   },
   "Rare": {
     "width": 523,
-    "height": 552,
+    "height": 676,
     "rows": [
       3,
       3,
+      1,
       1
     ],
     "counter": {
@@ -257,6 +312,19 @@ export const PANEL_GEOMETRY: Record<DumplingRarity, PanelGeometry> = {
         "label": {
           "x": 227,
           "y": 456,
+          "w": 69,
+          "h": 21
+        }
+      },
+      {
+        "cx": 261,
+        "dumplingTop": 492,
+        "dumplingSize": 78,
+        "pedestalTop": 555,
+        "pedestalBottom": 606,
+        "label": {
+          "x": 227,
+          "y": 580,
           "w": 69,
           "h": 21
         }

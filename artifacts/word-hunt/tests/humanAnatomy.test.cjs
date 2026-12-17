@@ -27,12 +27,12 @@ const expectedWords = [
 ];
 const existing = CATEGORIES.filter(category => ![
   'human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport', 'buildings',
-  'weather', 'school', 'insects', 'festivals',
+  'weather', 'school', 'insects', 'festivals', 'furniture', 'travel', 'agriculture',
 ].includes(category.id));
 const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
 
 test('exactly one Human Anatomy category follows Vegetables with the exact 16 targets in order', () => {
-  assert.equal(CATEGORIES.length, 26);
+  assert.equal(CATEGORIES.length, 29);
   assert.equal(CATEGORIES.filter(category => category.id === 'human-anatomy').length, 1);
   assert.equal(CATEGORIES.findIndex(category => category.id === 'human-anatomy'),
     CATEGORIES.findIndex(category => category.id === 'vegetables') + 1);
@@ -144,7 +144,7 @@ test('existing progress reloads without resets and Anatomy plus new levels compl
   });
   for (const id of [
     'emotions', 'workshop', 'mythology', 'kitchen', 'transport', 'buildings',
-    'weather', 'school', 'insects', 'festivals',
+    'weather', 'school', 'insects', 'festivals', 'furniture', 'travel', 'agriculture',
   ]) {
     const progress = await storage.loadProgress();
     assert.equal(isCategoryUnlocked(CATEGORIES.findIndex(category => category.id === id), progress.completedLevels, CATEGORIES), true);
@@ -153,9 +153,9 @@ test('existing progress reloads without resets and Anatomy plus new levels compl
     await providerAction('completeLevel')(id);
   }
   assert.deepEqual(await storage.loadProgress(), {
-    ...saved, coins: 975, completedLevels: [...saved.completedLevels,
+    ...saved, coins: 1125, completedLevels: [...saved.completedLevels,
       anatomy.id, 'emotions', 'workshop', 'mythology', 'kitchen', 'transport',
-      'buildings', 'weather', 'school', 'insects', 'festivals'],
+        'buildings', 'weather', 'school', 'insects', 'festivals', 'furniture', 'travel', 'agriculture'],
   });
   assert.equal(values.get('@word-hunt/dumpling-rewards-v1'), originalCollection);
 });

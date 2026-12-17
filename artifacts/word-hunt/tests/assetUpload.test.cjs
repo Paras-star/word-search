@@ -53,7 +53,7 @@ test('every literal runtime media reference exists and survives configured Andro
   assert.deepEqual([...excluded(files)], []);
 });
 
-test('only the six reward images and ten new dumplings are included from attached_assets', () => {
+test('only approved reward and dumpling images are included from attached_assets', () => {
   const expected = new Set([
     'Common_Transparent_Banner_1795631362659.png',
     'Uncommon_Transparent_Banner_1795631362659.png',
@@ -71,6 +71,11 @@ test('only the six reward images and ten new dumplings are included from attache
     'Common-Plum-Velvet_1795795943821.png',
     'Common-Choco-Drizzle_1795795943821.png',
     'Common-Lemon-Zing_1795795943820.png',
+    'Rare-Crystal-Cyan.png',
+    'Epic-Purple-Haze.png',
+    'Epic-Phantom-Red.png',
+    'Legendary-Glitter-Purple.png',
+    'Legendary-Icy-Sapphire.png',
   ].map(file => `attached_assets/${file}`));
   const files = fs.readdirSync(path.join(workspace, 'attached_assets'), { recursive: true })
     .map(file => `attached_assets/${file}`)

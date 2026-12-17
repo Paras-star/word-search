@@ -53,6 +53,11 @@ export const DUMPLINGS: Dumpling[] = [
   { id: 'plum-velvet', name: 'Plum Velvet', rarity: 'Common', asset: require('../../../attached_assets/Common-Plum-Velvet_1795795943821.png') },
   { id: 'choco-drizzle', name: 'Choco Drizzle', rarity: 'Common', asset: require('../../../attached_assets/Common-Choco-Drizzle_1795795943821.png') },
   { id: 'lemon-zing', name: 'Lemon Zing', rarity: 'Common', asset: require('../../../attached_assets/Common-Lemon-Zing_1795795943820.png') },
+  { id: 'crystal-cyan', name: 'Crystal Cyan', rarity: 'Rare', asset: require('../../../attached_assets/Rare-Crystal-Cyan.png') },
+  { id: 'purple-haze', name: 'Purple Haze', rarity: 'Epic', asset: require('../../../attached_assets/Epic-Purple-Haze.png') },
+  { id: 'phantom-red', name: 'Phantom Red', rarity: 'Epic', asset: require('../../../attached_assets/Epic-Phantom-Red.png') },
+  { id: 'glitter-purple', name: 'Glitter Purple', rarity: 'Legendary', asset: require('../../../attached_assets/Legendary-Glitter-Purple.png') },
+  { id: 'icy-sapphire', name: 'Icy Sapphire', rarity: 'Legendary', asset: require('../../../attached_assets/Legendary-Icy-Sapphire.png') },
   // END collection expansion
 ];
 

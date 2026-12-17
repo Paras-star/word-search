@@ -166,7 +166,7 @@ function GameSession({ params }: { params: GameParams }) {
   const daily = !onboarding && rawDailyDate !== undefined && parseLocalDateKey(rawDailyDate)
     ? { category: dailyCategory(rawDailyDate), seed: dailySeed(rawDailyDate) } : null;
   const expandedWordCount = onboarding?.words.length
-    ?? (!daily && ['human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport', 'buildings'].includes(categoryId ?? '') ? getCategory(categoryId).words.length : 0);
+    ?? (!daily && ['human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport', 'buildings', 'furniture', 'travel', 'agriculture'].includes(categoryId ?? '') ? getCategory(categoryId).words.length : 0);
   const extraWordHeight = Math.max(0, Math.ceil(expandedWordCount / 3) - 3) * 29;
   const mode: GameMode = onboarding || daily ? 'classic' : rawMode === 'time' ? 'time' : 'classic';
   const category: Category = onboarding

@@ -86,19 +86,20 @@ test('category grid keeps all categories scrollable and preserves coins, navigat
   assert.equal(list.props.data, CATEGORIES);
   assert.equal(list.props.numColumns, 2);
   assert.equal(list.props.scrollEnabled, true);
-  assert.equal(CATEGORIES.length, 26);
-  assert.deepEqual(CATEGORIES.slice(-11).map(({ id }) => id), [
+  assert.equal(CATEGORIES.length, 29);
+  assert.deepEqual(CATEGORIES.slice(-14).map(({ id }) => id), [
     'human-anatomy', 'emotions', 'workshop', 'mythology', 'kitchen', 'transport',
-    'buildings', 'weather', 'school', 'insects', 'festivals',
+    'buildings', 'weather', 'school', 'insects', 'festivals', 'furniture', 'travel', 'agriculture',
   ]);
-  assert.deepEqual(CATEGORIES.slice(-4).map(({ id, emoji }) => [id, emoji]), [
-    ['weather', '⛅'], ['school', '🏫'], ['insects', '🦋'], ['festivals', '🎆'],
+  assert.deepEqual(CATEGORIES.slice(-3).map(({ id, emoji }) => [id, emoji]), [
+    ['furniture', '🛋️'], ['travel', '🧳'], ['agriculture', '🚜'],
   ]);
   assert.deepEqual(['animals', 'food'].map(id => {
     const category = CATEGORIES.find(item => item.id === id);
     return [id, category?.emoji];
   }), [['animals', '🐾'], ['food', '🥗']]);
-  assert.equal(list.props.data.at(-1).id, 'festivals');
+  assert.equal(list.props.data.at(-4).id, 'festivals');
+  assert.equal(list.props.data.at(-1).id, 'agriculture');
   assert.ok(find(h.tree, n => n.type === 'AdBanner'));
   const rows = CATEGORIES.map((item, index) => list.props.renderItem({ item, index }));
   for (const [index, card] of rows.entries()) {

@@ -169,8 +169,12 @@ test('curated target pools preserve explicit cross-mode category overlaps', () =
   assert.equal(onboardingSet.size, onboarding.length);
   assert.equal(dailyWords.length, 432);
   assert.equal(new Set(dailyWords).size, dailyWords.length);
-  assert.deepEqual(onboarding.filter(word => categorySet.has(word)), ['PENCIL', 'ERASER', 'RULER', 'WONDER'],
+  assert.deepEqual(onboarding.filter(word => categorySet.has(word)), ['MAP', 'PENCIL', 'ERASER', 'RULER', 'WONDER'],
     'keep the existing onboarding target under the approved cross-mode reuse');
+  const appendedCategoryWords = loadTypeScript('data/categories.ts').CATEGORIES
+    .slice(-3).flatMap((category) => category.words);
+  assert.deepEqual(appendedCategoryWords.filter(word => dailyWords.includes(word)), ['COMPASS']);
+  assert.deepEqual(appendedCategoryWords.filter(word => onboardingSet.has(word)), ['MAP']);
   assert.deepEqual(dailyWords.filter(word => categorySet.has(word)).sort(),
     ['CASTLE', 'COMPASS', 'COURAGE', 'DRAGON', 'EMPATHY', 'KETTLE', 'LIBRARY', 'PALACE', 'PATIENCE', 'PRIDE'],
     'keep existing Daily content and account for the exact category-list overlaps');

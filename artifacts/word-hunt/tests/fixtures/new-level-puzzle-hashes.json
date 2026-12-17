@@ -161,6 +161,66 @@
       "categoryId": "festivals",
       "seed": "diagnosis:festivals:2",
       "sha256": "f746eec9027ec6cc049129fff4879766d2f25799d92e8f5e2fdd077f4ed917be"
+    },
+    {
+      "categoryId": "furniture",
+      "seed": "furniture:default",
+      "sha256": "cf4f6fd3cca6ee14644e2949fe54928182733f686a5e5aeaf44a01127d5d4f44"
+    },
+    {
+      "categoryId": "furniture",
+      "seed": "diagnosis:furniture:0",
+      "sha256": "dd69d3cf6e87a04f54a4714aca7bd7ae82582cf96690a0fcad23b123ece89bb8"
+    },
+    {
+      "categoryId": "furniture",
+      "seed": "diagnosis:furniture:1",
+      "sha256": "f40c91ba9fb163b974eecb4ba345d3853d4b65076cc1ca3de69c2bcebc4dcc9c"
+    },
+    {
+      "categoryId": "furniture",
+      "seed": "diagnosis:furniture:2",
+      "sha256": "60dc2dde45d9bdd9d3b83569dad9a850dae6c4b11d2caee4d3665029841ee2d8"
+    },
+    {
+      "categoryId": "travel",
+      "seed": "travel:default",
+      "sha256": "98c35c3fc422b01ae4fb6aad77653997908f687e122562364ae4e14321130f97"
+    },
+    {
+      "categoryId": "travel",
+      "seed": "diagnosis:travel:0",
+      "sha256": "50a9c06ced35973cb219ecbb43dd90ba5ea0ae77313005bb6f3ac986270f4cff"
+    },
+    {
+      "categoryId": "travel",
+      "seed": "diagnosis:travel:1",
+      "sha256": "115715cb20c9b1aa776dce8b45d440e3d70c9c1a8e00140d866865c657044b5c"
+    },
+    {
+      "categoryId": "travel",
+      "seed": "diagnosis:travel:2",
+      "sha256": "65117250c73f268875b39f910c45ee57278f942e35d8300148c2c3d96e0875fc"
+    },
+    {
+      "categoryId": "agriculture",
+      "seed": "agriculture:default",
+      "sha256": "d5e639073217a26721784f8514c46a336f9b1a7319cb59f3fc26d88c2e53cd0e"
+    },
+    {
+      "categoryId": "agriculture",
+      "seed": "diagnosis:agriculture:0",
+      "sha256": "c7a43752c92903ce92f3e5181b8e5bf2c0375955410de314e65236f62a42121f"
+    },
+    {
+      "categoryId": "agriculture",
+      "seed": "diagnosis:agriculture:1",
+      "sha256": "6a1a6d2987ace75f261f186139aa73725943b2b2f58e2f9834711715a3f4e6cf"
+    },
+    {
+      "categoryId": "agriculture",
+      "seed": "diagnosis:agriculture:2",
+      "sha256": "df47ba2f67fdf7069846f9d93c00922943860067c6fb47e658cd592f51750441"
     }
   ]
 }

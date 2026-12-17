@@ -51,11 +51,11 @@ function all(tree) {
 }
 const find = (tree, id) => all(tree).find(n => n.props?.testID === id);
 const text = tree => [tree?.props?.children].flat(Infinity).filter(x => typeof x === 'string' || typeof x === 'number').join('');
-const counts = { Legendary: 3, Epic: 5, Rare: 7, Uncommon: 10, Common: 15 };
+const counts = { Legendary: 5, Epic: 7, Rare: 8, Uncommon: 10, Common: 15 };
 
-test('exactly 40 unique catalog entries map one-to-one to distinct pedestal spaces', () => {
-  assert.equal(data.DUMPLINGS.length, 40);
-  assert.equal(new Set(data.DUMPLINGS.map(d => d.id)).size, 40);
+test('exactly 45 unique catalog entries map one-to-one to distinct pedestal spaces', () => {
+  assert.equal(data.DUMPLINGS.length, 45);
+  assert.equal(new Set(data.DUMPLINGS.map(d => d.id)).size, 45);
   assert.deepEqual(Object.keys(geometry), Object.keys(counts));
   for (const [rarity, count] of Object.entries(counts)) {
     const g = geometry[rarity];
@@ -68,11 +68,20 @@ test('exactly 40 unique catalog entries map one-to-one to distinct pedestal spac
     assert.equal(png.readUInt32BE(20), g.height);
     assert.equal(png[25], 6, 'RGBA preserves transparent exterior');
   }
-  assert.deepEqual(geometry.Legendary.rows, [3]);
-  assert.deepEqual(geometry.Epic.rows, [4, 1]);
-  assert.deepEqual(geometry.Rare.rows, [3, 3, 1]);
+  assert.deepEqual(geometry.Legendary.rows, [3, 2]);
+  assert.deepEqual(geometry.Epic.rows, [4, 1, 2]);
+  assert.deepEqual(geometry.Rare.rows, [3, 3, 1, 1]);
   assert.deepEqual(geometry.Uncommon.rows, [4, 3, 3]);
   assert.deepEqual(geometry.Common.rows, [4, 4, 4, 3]);
+  const existingPositions = {
+    Legendary: [[118, 104], [253, 104], [388, 104]],
+    Epic: [[102, 95], [205, 95], [309, 95], [412, 95], [257, 198]],
+    Rare: [[120, 120], [261, 120], [402, 120], [120, 244], [261, 244], [402, 244], [261, 368]],
+  };
+  for (const [rarity, positions] of Object.entries(existingPositions)) {
+    assert.deepEqual(geometry[rarity].slots.slice(0, positions.length)
+      .map(({ cx, dumplingTop }) => [cx, dumplingTop]), positions, `${rarity} existing slots stay put`);
+  }
 });
 
 for (const [width, height] of [[320, 568], [360, 640], [412, 915], [768, 1024]]) {
@@ -175,8 +184,8 @@ test('collection progress, new-item scroll/highlight, visibility and live rarity
   const h = screenHarness({ ids, newId: 'ivory-classic' });
   await h.settle();
   const progress = find(h.tree, 'collection-progress');
-  assert.ok(all(progress).some(n => n.type === 'Text' && text(n) === '8%'));
-  assert.ok(all(progress).some(n => n.type === 'Text' && text(n) === '3 of 40 collected'));
+  assert.ok(all(progress).some(n => n.type === 'Text' && text(n) === '7%'));
+  assert.ok(all(progress).some(n => n.type === 'Text' && text(n) === '3 of 45 collected'));
   const list = find(h.tree, 'collection-panels');
   assert.deepEqual(list.props.data.map(p => p.rarity), Object.keys(counts));
   assert.equal(list.props.initialScrollIndex, 4);
@@ -219,7 +228,7 @@ test('background explicitly fills its container without resizing the five panels
     assert.equal(background.props.source, '../assets/images/backgrounds/night-forest-background.png');
     const list = find(h.tree, 'collection-panels');
     assert.equal(list.props.data.length, 5);
-    assert.equal(list.props.data.reduce((sum, panel) => sum + panel.items.length, 0), 40);
+    assert.equal(list.props.data.reduce((sum, panel) => sum + panel.items.length, 0), 45);
     for (const item of list.props.data) {
       assert.equal(list.props.renderItem({ item }).props.children.props.width, width - 20);
     }
@@ -230,7 +239,7 @@ test('initial collection batch covers the viewport without mounting every rarity
   const h = screenHarness({ width: 400, height: 800 });
   await h.settle();
   const list = find(h.tree, 'collection-panels');
-  assert.equal(list.props.initialNumToRender, 3);
+  assert.equal(list.props.initialNumToRender, 2);
   assert.equal(list.props.maxToRenderPerBatch, 1);
   assert.equal(list.props.windowSize, 3);
   const jumped = screenHarness({ width: 400, height: 800, newId: 'ivory-classic' });

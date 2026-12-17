@@ -82,6 +82,11 @@ artifacts/word-hunt/**/.env
 !/attached_assets/Common-Plum-Velvet_1795795943821.png
 !/attached_assets/Common-Choco-Drizzle_1795795943821.png
 !/attached_assets/Common-Lemon-Zing_1795795943820.png
+!/attached_assets/Rare-Crystal-Cyan.png
+!/attached_assets/Epic-Purple-Haze.png
+!/attached_assets/Epic-Phantom-Red.png
+!/attached_assets/Legendary-Glitter-Purple.png
+!/attached_assets/Legendary-Icy-Sapphire.png
 /artifacts/word-hunt/tests
 /.agents
 

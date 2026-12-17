@@ -13,6 +13,11 @@ const expected = [
   ['insects', 'Insects', '🦋', 'BUTTERFLY BEETLE DRAGONFLY GRASSHOPPER FIREFLY LADYBUG ANT TERMITE CRICKET MANTIS CATERPILLAR MOSQUITO HOUSEFLY WASP BUMBLEBEE CICADA'],
   ['festivals', 'Festivals', '🎆', 'DIWALI HOLI EASTER HALLOWEEN CHRISTMAS HANUKKAH EID CARNIVAL OKTOBERFEST THANKSGIVING NEWYEAR HORNBILL DUNKIRK THINGYAN MARDIGRAS MASLENISA'],
 ];
+const appended = [
+  ['furniture', 'Furniture', '🛋️', 'SOFA ARMCHAIR BOOKSHELF WARDROBE DRESSER NIGHTSTAND OTTOMAN DESK STOOL CABINET CURTAINS RUG MATTRESS HEADBOARD HAMMOCK BEANBAG'],
+  ['travel', 'Travel', '🧳', 'PASSPORT SUITCASE COMPASS BACKPACK TENT SLEEPINGBAG BINOCULARS TRAIL CAMPSITE MAP HOSTEL ITINERARY HIKING RAFTING CLIMBING EXPEDITION'],
+  ['agriculture', 'Agriculture', '🚜', 'BARN SILO PLOUGH HARVESTER IRRIGATION SEEDLING GREENHOUSE ORCHARD PASTURE HAYSTACK SCARECROW COMPOST FERTILIZER TRACTOR MILL APIARY'],
+];
 
 function loader(mocks = {}) {
   const cache = new Map();
@@ -80,17 +85,22 @@ const select = new Function('puzzle', 'lettersFor', 'selection', `
   return { found, paths };
 `);
 
-test('exactly four categories with all 64 supplied words are appended after Buildings', () => {
-  assert.equal(CATEGORIES.length, 26);
-  assert.deepEqual(CATEGORIES.slice(22), expected.map(([id, name, emoji, words]) => ({
+test('the four existing additions remain after Buildings and three new categories follow Festivals', () => {
+  assert.equal(CATEGORIES.length, 29);
+  assert.deepEqual(CATEGORIES.slice(22, 26), expected.map(([id, name, emoji, words]) => ({
     id, name, emoji, words: words.split(' '),
   })));
-  assert.equal(new Set(CATEGORIES.map(category => category.id)).size, 26);
-  assert.equal(CATEGORIES.slice(22).flatMap(category => category.words).length, 64);
+  assert.deepEqual(CATEGORIES.slice(26), appended.map(([id, name, emoji, words]) => ({
+    id, name, emoji, words: words.split(' '),
+    ...(id === 'travel' ? { wordLabels: { SLEEPINGBAG: 'Sleeping Bag' } } : {}),
+  })));
+  assert.equal(new Set(CATEGORIES.map(category => category.id)).size, 29);
+  assert.equal(CATEGORIES.slice(22).flatMap(category => category.words).length, 112);
   for (const category of CATEGORIES.slice(22)) {
     assert.equal(category.words.length, 16);
     assert.equal(new Set(category.words).size, 16);
     assert.ok(category.words.every(word => /^[A-Z]+$/.test(word)));
+    assert.ok(category.words.every(word => word.length <= 12));
     assert.equal(getCategory(category.id), category);
   }
 });
@@ -216,7 +226,7 @@ for (const [id] of expected) {
   });
 }
 
-test('progression preserves every old unlock and continues Buildings through Festivals', () => {
+test('progression preserves old unlocks and continues from Festivals through Agriculture', () => {
   for (let completedCount = 0; completedCount <= 22; completedCount++) {
     const completed = original.slice(0, completedCount).map(category => category.id);
     for (let index = 0; index < 22; index++) {
@@ -234,7 +244,13 @@ test('progression preserves every old unlock and continues Buildings through Fes
     completed.push(id);
     previous = id;
   }
-  assert.equal(progression.nextCategoryId('festivals', CATEGORIES), undefined);
+  for (const [id] of appended) {
+    assert.equal(progression.nextCategoryId(previous, CATEGORIES), id);
+    assert.equal(progression.isCategoryUnlocked(CATEGORIES.findIndex(category => category.id === id), completed, CATEGORIES), true);
+    completed.push(id);
+    previous = id;
+  }
+  assert.equal(progression.nextCategoryId('agriculture', CATEGORIES), undefined);
 });
 
 test('existing saved coins, completion history and Daily progress load without writes or migration', async () => {
@@ -267,7 +283,7 @@ test('instrumented flow snapshots preserve Daily data, generation and persistenc
     [['game/progression.ts', 'services/storage.ts'],
       '731448cfb617715699b3e95c65902ff4e0de15f36c77647c360cd965a05c9a02'],
     [['app/categories.tsx', 'app/game.tsx', 'app/mode.tsx', 'game/puzzle.ts'],
-      'a12ef608d8f47c9b914ea30c65c6179d70e6fd364a95fdb6fb90784f8c33424b'],
+      'bfd1a2d3100d3406351e5831dc74afa6ee2a66bbb900c7689fbcb3b2c1e9a15e'],
   ];
   for (const [files, expectedHash] of groups) {
     const hash = crypto.createHash('sha256');

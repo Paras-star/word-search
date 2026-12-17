@@ -33,6 +33,9 @@ export const CATEGORIES: Category[] = [
   { id: 'school', name: 'School', emoji: '🏫', words: ['NOTEBOOK', 'BACKPACK', 'PENCIL', 'ERASER', 'RULER', 'COMPASS', 'PROTRACTOR', 'BLACKBOARD', 'CHALK', 'TEXTBOOK', 'HOMEWORK', 'TIMETABLE', 'CLASSROOM', 'LABORATORY', 'DICTIONARY', 'GRADUATION'] },
   { id: 'insects', name: 'Insects', emoji: '🦋', words: ['BUTTERFLY', 'BEETLE', 'DRAGONFLY', 'GRASSHOPPER', 'FIREFLY', 'LADYBUG', 'ANT', 'TERMITE', 'CRICKET', 'MANTIS', 'CATERPILLAR', 'MOSQUITO', 'HOUSEFLY', 'WASP', 'BUMBLEBEE', 'CICADA'] },
   { id: 'festivals', name: 'Festivals', emoji: '🎆', words: ['DIWALI', 'HOLI', 'EASTER', 'HALLOWEEN', 'CHRISTMAS', 'HANUKKAH', 'EID', 'CARNIVAL', 'OKTOBERFEST', 'THANKSGIVING', 'NEWYEAR', 'HORNBILL', 'DUNKIRK', 'THINGYAN', 'MARDIGRAS', 'MASLENISA'] },
+  { id: 'furniture', name: 'Furniture', emoji: '🛋️', words: ['SOFA', 'ARMCHAIR', 'BOOKSHELF', 'WARDROBE', 'DRESSER', 'NIGHTSTAND', 'OTTOMAN', 'DESK', 'STOOL', 'CABINET', 'CURTAINS', 'RUG', 'MATTRESS', 'HEADBOARD', 'HAMMOCK', 'BEANBAG'] },
+  { id: 'travel', name: 'Travel', emoji: '🧳', words: ['PASSPORT', 'SUITCASE', 'COMPASS', 'BACKPACK', 'TENT', 'SLEEPINGBAG', 'BINOCULARS', 'TRAIL', 'CAMPSITE', 'MAP', 'HOSTEL', 'ITINERARY', 'HIKING', 'RAFTING', 'CLIMBING', 'EXPEDITION'], wordLabels: { SLEEPINGBAG: 'Sleeping Bag' } },
+  { id: 'agriculture', name: 'Agriculture', emoji: '🚜', words: ['BARN', 'SILO', 'PLOUGH', 'HARVESTER', 'IRRIGATION', 'SEEDLING', 'GREENHOUSE', 'ORCHARD', 'PASTURE', 'HAYSTACK', 'SCARECROW', 'COMPOST', 'FERTILIZER', 'TRACTOR', 'MILL', 'APIARY'] },
 ];
 
 export function getCategory(id: string | undefined): Category {
