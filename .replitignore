@@ -9,6 +9,3 @@ artifacts/word-hunt/performance
 
 # Development-only source archives and benchmark outputs.
 generated-artifacts
-
-# Generated Expo production export; keep build output out of deployment archives.
-artifacts/word-hunt/static-build
