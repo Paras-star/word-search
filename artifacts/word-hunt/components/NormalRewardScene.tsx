@@ -100,6 +100,30 @@ type Props = {
   retryAction?: ReactNode; retryContainerTestID?: string;
 };
 
+type ChestStatusInput = {
+  loading: boolean;
+  busy: boolean;
+  opening: boolean;
+  revealed: boolean;
+  chestDisabled: boolean;
+  animationReady: boolean;
+  hasReward: boolean;
+  statusMessage?: string | null;
+};
+
+export function getChestStatusMessage({
+  loading, busy, opening, revealed, chestDisabled, animationReady, hasReward, statusMessage,
+}: ChestStatusInput): string | null {
+  if (busy) return 'Opening chest…';
+  if (loading) return 'Loading reward…';
+  if (revealed) return null;
+  if (opening && animationReady) return null;
+  if (statusMessage && statusMessage !== 'Chest is Ready!') return statusMessage;
+  if (!animationReady || chestDisabled) return 'Preparing chest…';
+  if (statusMessage) return statusMessage;
+  return hasReward ? 'Tap chest to reveal' : 'Tap chest to open';
+}
+
 function Stat({ label, value, testID }: { label: string; value: string; testID: string }) {
   return <View style={styles.stat} accessible accessibilityLabel={`${label} ${value}`} testID={`${testID}-stat`}>
     <Text style={styles.statLabel} numberOfLines={2}>{label}</Text>
@@ -110,9 +134,21 @@ function Stat({ label, value, testID }: { label: string; value: string; testID: 
 export default function NormalRewardScene(p: Props) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const [chestAnimationReady, setChestAnimationReady] = React.useState(false);
   const top = Platform.OS === 'web' ? Math.max(67, insets.top) : insets.top;
   const bottom = Platform.OS === 'web' ? Math.max(34, insets.bottom) : insets.bottom;
   const L = getNormalRewardLayout(width - insets.left - insets.right, p.retryAction ? 150 : 78);
+  const effectiveChestDisabled = p.chestDisabled ?? (p.loading || !p.dumpling || p.opening || p.revealed);
+  const chestStatusMessage = getChestStatusMessage({
+    loading: p.loading,
+    busy: p.busy,
+    opening: p.opening,
+    revealed: p.revealed,
+    chestDisabled: effectiveChestDisabled,
+    animationReady: chestAnimationReady,
+    hasReward: !!p.dumpling,
+    statusMessage: p.statusMessage,
+  });
   const actionable = p.revealed && !p.loading && !p.busy && !!p.dumpling;
   const name = p.dumpling?.name ?? '';
   const nameLayout = getBannerNameLayout(L.bannerW, name);
@@ -127,6 +163,18 @@ export default function NormalRewardScene(p: Props) {
 
   return <View style={styles.screen} testID={p.sceneTestID ?? 'normal-reward-scene'}>
     <ScrollView style={styles.screen} testID="reward-scroll" showsVerticalScrollIndicator={false}
+      onScrollBeginDrag={event => {
+        if (typeof __DEV__ !== 'undefined' && __DEV__) console.info('[Word Hunt chest] scroll', { event: 'begin-drag', y: event.nativeEvent.contentOffset.y });
+      }}
+      onScrollEndDrag={event => {
+        if (typeof __DEV__ !== 'undefined' && __DEV__) console.info('[Word Hunt chest] scroll', { event: 'end-drag', y: event.nativeEvent.contentOffset.y });
+      }}
+      onMomentumScrollBegin={event => {
+        if (typeof __DEV__ !== 'undefined' && __DEV__) console.info('[Word Hunt chest] scroll', { event: 'momentum-begin', y: event.nativeEvent.contentOffset.y });
+      }}
+      onMomentumScrollEnd={event => {
+        if (typeof __DEV__ !== 'undefined' && __DEV__) console.info('[Word Hunt chest] scroll', { event: 'momentum-end', y: event.nativeEvent.contentOffset.y });
+      }}
       contentContainerStyle={{ alignItems: 'center', paddingTop: top, paddingBottom: bottom, paddingLeft: insets.left, paddingRight: insets.right }}>
       <View style={{ width: L.W, height: L.totalH, overflow: 'hidden' }}>
         {/* Mirrored continuation of the beach floor so the scene stays one piece below the artwork. */}
@@ -135,7 +183,8 @@ export default function NormalRewardScene(p: Props) {
         <View style={{ position: 'absolute', left: 0, top: 0, width: L.W, height: L.artH }}>
           <ChestScene layout={L.scene}>
             <ChestReveal opening={p.opening} dumpling={p.dumpling} onRevealed={p.onRevealed} onPress={p.onOpen}
-              disabled={p.chestDisabled ?? (p.loading || !p.dumpling || p.opening || p.revealed)}
+              disabled={effectiveChestDisabled}
+              onAnimationReadyChange={setChestAnimationReady}
               testID={p.chestTestID ?? 'reward-chest-tap'}
               accessibilityLabel={p.chestAccessibilityLabel ?? 'Tap the chest to reveal your reward'} />
           </ChestScene>
@@ -145,8 +194,8 @@ export default function NormalRewardScene(p: Props) {
           <Feather name="x" size={20} color={homeColors.ink} />
         </Pressable>}
 
-        {p.statusMessage && <Text style={[styles.status, { top: Math.max(0, L.scene.chestTop - 22) }]}
-          testID={p.statusTestID ?? 'reward-status'}>{p.statusMessage}</Text>}
+        {chestStatusMessage && <Text pointerEvents="none" style={[styles.status, { top: Math.max(0, L.scene.chestTop - 22) }]}
+          testID={p.statusTestID ?? 'reward-status'}>{chestStatusMessage}</Text>}
 
         <View testID="reward-rarity-banner"
           accessibilityLabel={p.revealed && p.dumpling ? `${p.dumpling.rarity} ${name} ${p.dumpling.id}` : 'Reward hidden'}

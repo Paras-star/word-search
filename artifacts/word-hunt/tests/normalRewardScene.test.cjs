@@ -180,6 +180,33 @@ test('closed-first entry and opening preserve the real ChestReveal contract and 
   }
 });
 
+test('chest status distinguishes loading, preparation, readiness and completed animation', () => {
+  const { tree, api } = harness({ opening: false, revealed: false, loading: false, busy: false });
+  const status = find(tree, 'reward-status');
+  assert.equal(status.props.children[0], 'Preparing chest…');
+  assert.equal(typeof find(tree, 'reward-chest-tap').props.onAnimationReadyChange, 'function');
+
+  const scroll = find(tree, 'reward-scroll');
+  for (const event of ['onScrollBeginDrag', 'onScrollEndDrag', 'onMomentumScrollBegin', 'onMomentumScrollEnd']) {
+    assert.equal(typeof scroll.props[event], 'function', `${event} records scroll lifecycle`);
+  }
+
+  const ready = {
+    loading: false, busy: false, opening: false, revealed: false,
+    chestDisabled: false, animationReady: true, hasReward: true,
+  };
+  assert.equal(api.getChestStatusMessage({ ...ready, animationReady: false }), 'Preparing chest…');
+  assert.equal(api.getChestStatusMessage(ready), 'Tap chest to reveal');
+  assert.equal(api.getChestStatusMessage({ ...ready, hasReward: false }), 'Tap chest to open');
+  assert.equal(api.getChestStatusMessage({ ...ready, statusMessage: 'Chest is Ready!' }), 'Chest is Ready!');
+  assert.equal(api.getChestStatusMessage({ ...ready, animationReady: false, statusMessage: 'Chest is Ready!' }), 'Preparing chest…');
+  assert.equal(api.getChestStatusMessage({ ...ready, animationReady: false, statusMessage: '700 coins required.' }), '700 coins required.');
+  assert.equal(api.getChestStatusMessage({ ...ready, loading: true }), 'Loading reward…');
+  assert.equal(api.getChestStatusMessage({ ...ready, busy: true, loading: true }), 'Opening chest…');
+  assert.equal(api.getChestStatusMessage({ ...ready, opening: true }), null);
+  assert.equal(api.getChestStatusMessage({ ...ready, revealed: true }), null);
+});
+
 test('supplied image buttons preserve their proportions and forward the existing actions across their full area', () => {
   const { tree, calls, api } = harness();
   for (const [id, action, ratio, filename] of [

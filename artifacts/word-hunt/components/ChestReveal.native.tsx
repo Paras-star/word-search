@@ -15,9 +15,12 @@ import { CHEST_DURATION_MS, CHEST_FRAME_COUNT, DUMPLING_REVEAL_MS, getChestFrame
 type Props = {
   opening: boolean; dumpling: Dumpling | null; onRevealed?: () => void;
   onPress?: () => void; disabled?: boolean; testID?: string; accessibilityLabel?: string;
+  onAnimationReadyChange?: (ready: boolean) => void;
 };
 
-export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, testID, accessibilityLabel }: Props) {
+export function ChestReveal({
+  opening, dumpling, onRevealed, onPress, disabled, testID, accessibilityLabel, onAnimationReadyChange,
+}: Props) {
   const [assets, setAssets] = useState(getPreparedChest);
   const [audioReady, setAudioReady] = useState(false);
   const [layoutReady, setLayoutReady] = useState(false);
@@ -41,6 +44,7 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
   const rendererEpoch = useRef(0);
   const rendererGeneration = rendererEpoch.current;
   const rendererReady = !!assets && firstFrameReady;
+  const animationReady = !!assets && audioReady && layoutReady && closedReady && rendererReady && !failed;
 
   const prepare = useCallback(() => {
     const current = ++generation.current;
@@ -137,13 +141,34 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
   const rimStyle = useAnimatedStyle(() => ({ opacity: clock.value >= DUMPLING_REVEAL_MS ? 1 : 0 }));
   const closedStyle = useAnimatedStyle(() => ({ opacity: clock.value > 0 ? 0 : 1 }));
   const art = dumpling?.asset;
-  const interactive = !!onPress && !disabled && !!assets && audioReady && layoutReady && closedReady && rendererReady && !failed && !opening;
+  const interactive = !!onPress && !disabled && animationReady && !opening;
+
+  useEffect(() => {
+    onAnimationReadyChange?.(animationReady);
+  }, [animationReady, onAnimationReadyChange]);
+
+  useEffect(() => {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.info('[Word Hunt chest] readiness', {
+        assets: !!assets, audioReady, layoutReady, closedReady, rendererReady, failed, opening, interactive,
+      });
+    }
+  }, [assets, audioReady, layoutReady, closedReady, rendererReady, failed, opening, interactive]);
+
+  const logPressEvent = (event: string) => {
+    if (typeof __DEV__ !== 'undefined' && __DEV__) {
+      console.info('[Word Hunt chest] touch', { event, interactive, opening });
+    }
+  };
 
   return (
     <View style={styles.stage} testID="chest-stage">
       <Pressable disabled={!interactive} onPress={interactive ? onPress : undefined}
         accessibilityRole={onPress ? 'button' : 'image'} accessibilityLabel={accessibilityLabel ?? 'Treasure chest'}
         accessibilityState={{ disabled: !interactive }} testID={testID} style={styles.fill}
+        onPressIn={() => logPressEvent('press-in')}
+        onPressOut={() => logPressEvent('press-out')}
+        onResponderTerminate={() => logPressEvent('responder-terminate')}
         onLayout={event => {
           const width = event.nativeEvent.layout.width;
           if (width > 0 && !layoutReady) setLayoutReady(true);

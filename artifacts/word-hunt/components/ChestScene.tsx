@@ -56,14 +56,33 @@ export function ChestScene({ layout, children }: { layout: ChestSceneLayout; chi
   const source = background.image ?? (background.failed ? CHEST_SCENERY_SOURCE : undefined);
   const { W, safeCover, imgW, imgH, imgX, imgY, backingScale, stage, chestLeft, chestTop } = layout;
   return (
-    <>
-      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="chest-scene-background">
+    <View
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+      collapsable={false}
+      testID="chest-scene-root"
+    >
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, styles.backgroundLayer]}
+        collapsable={false}
+        testID="chest-scene-background"
+      >
         {!safeCover && <Image accessible={false} source={source} contentFit="cover" contentPosition="center" transition={0} style={{ position: 'absolute', left: (W - BG_W * backingScale) / 2, top: -BG_H * 0.18 * backingScale, width: BG_W * backingScale, height: BG_H * backingScale }} />}
         <Image accessible={false} source={source} style={{ position: 'absolute', left: imgX, top: imgY, width: imgW, height: imgH }} contentFit="contain" contentPosition="center" transition={0} testID="chest-scene-artwork" />
       </View>
-      <View style={{ position: 'absolute', left: chestLeft, top: chestTop, width: stage, height: stage }} testID="chest-scene-placement">
+      <View
+        style={[styles.chestPlacement, { left: chestLeft, top: chestTop, width: stage, height: stage }]}
+        collapsable={false}
+        testID="chest-scene-placement"
+      >
         {children}
       </View>
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  backgroundLayer: { zIndex: 0 },
+  chestPlacement: { position: 'absolute', zIndex: 1 },
+});
