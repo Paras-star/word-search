@@ -157,13 +157,15 @@ test('rewarded hints bank without consumption, automatic highlighting, or a hint
 });
 
 test('completion, coin, and dumpling sounds are tied to persisted reward stages', () => {
-  assert.match(gameSource, /await completeLevel\(category\.id\);\s*completionStage\.current = 2;\s*if \(!completionSoundPlayed\.current\)/);
+  assert.match(gameSource, /await completeLevel\(category\.id\);\s*await persistCompletionStage\(initialCompletion, 2\);\s*if \(!completionSoundPlayed\.current\)/);
   assert.match(gameSource, /onPanResponderTerminate: \(\) => endSelection\(true\)/);
 
   const providerSource = fs.readFileSync(path.join(root, 'context/GameProvider.tsx'), 'utf8');
   assert.match(providerSource, /await saveProgress\(next\);\s*if \(amount > 0\) playSound\('coins'\)/);
-  assert.equal((providerSource.match(/playSound\('coins'\)/g) || []).length, 3);
+  assert.equal((providerSource.match(/playSound\('coins'\)/g) || []).length, 4);
   assert.match(providerSource, /if \(!next\) \{[\s\S]*?return false;[\s\S]*?\}\s*await saveProgress\(next\);\s*playSound\('coins'\)/);
+  const puzzleAward = providerSource.slice(providerSource.indexOf('awardPuzzleCompletion: (puzzleId, amount) =>'), providerSource.indexOf('completeLevel: (categoryId) =>'));
+  assert.match(puzzleAward, /awardPuzzleCompletionToProgress\(saved, puzzleId, amount\)[\s\S]*?if \(!next\)[\s\S]*?return false;[\s\S]*?await saveProgress\(next\);\s*if \(amount > 0\) playSound\('coins'\)/);
 
   const rewardSource = fs.readFileSync(path.join(root, 'app/reward.tsx'), 'utf8');
   assert.match(rewardSource, /mounted\.current = false;\s*stopDumplingSounds\(\)/);
