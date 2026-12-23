@@ -30,7 +30,18 @@ import { NightPuzzleBackground } from '@/components/NightPuzzleBackground';
 import { getNightHeaderTitleStyle, nightPuzzleColors, nightPuzzleTextStyle } from '@/constants/nightPuzzlePresentation';
 import { trackAnalyticsEvent } from '@/services/analytics';
 import { clearPuzzleSession, loadPuzzleSession, savePuzzleSession } from '@/services/puzzleSessionStorage';
-import { getPuzzleSessionKey, type PuzzleSession, type PuzzleSessionCompletion, type PuzzleSessionLoadResult, type PuzzleSessionRoute } from '@/game/puzzleSession';
+import {
+  advanceActiveElapsedSeconds,
+  canStartNewPuzzle,
+  createPuzzleSessionSnapshotController,
+  getPuzzleCompletionTime,
+  getPuzzleSessionKey,
+  parseGameRoute,
+  type PuzzleSession,
+  type PuzzleSessionCompletion,
+  type PuzzleSessionLoadResult,
+  type PuzzleSessionRoute,
+} from '@/game/puzzleSession';
 
 function WebScrollableContent({ children, onScroll }: { children: React.ReactNode; onScroll: () => void }) {
   return Platform.OS === 'web'
@@ -149,7 +160,13 @@ const WordTargets = memo(function WordTargets({ words, foundWords, wordLabels, e
 export default function GameScreen() {
   const params = useLocalSearchParams<GameParams>();
   const router = useRouter();
-  const requestedKey = getPuzzleSessionKey(params);
+  const routeResolution = parseGameRoute(params);
+  const routeIdentityKeys = ['categoryId', 'mode', 'seed', 'onboardingStep', 'dailyDate'] as const;
+  const resumeOnly = params.resume === '1' && routeIdentityKeys.every(key => params[key] === undefined);
+  const routeIsLoadable = routeResolution.status === 'valid' || resumeOnly;
+  const requestedKey = routeResolution.status === 'valid'
+    ? routeResolution.route.key
+    : resumeOnly ? 'resume:latest' : 'invalid:route';
   const resumeRequested = params.resume === '1';
   const [loaded, setLoaded] = useState<{ key: string; result: PuzzleSessionLoadResult } | null>(null);
   const [retryVersion, setRetryVersion] = useState(0);
@@ -161,12 +178,16 @@ export default function GameScreen() {
     setLoaded(null);
     setGateError(null);
     setResumeSavedSession(false);
+    if (!routeIsLoadable) return () => { active = false; };
     void loadPuzzleSession().then(result => {
       if (active) setLoaded({ key: requestedKey, result });
     });
     return () => { active = false; };
-  }, [requestedKey, retryVersion]);
+  }, [requestedKey, retryVersion, routeIsLoadable]);
 
+  if (routeResolution.status === 'invalid' && !resumeOnly) {
+    return <Redirect href={routeResolution.redirectTo} />;
+  }
   if (!loaded || loaded.key !== requestedKey) {
     return <Screen style={styles.gateScreen}><Text style={styles.gateCopy}>Loading saved puzzle…</Text></Screen>;
   }
@@ -251,7 +272,21 @@ export default function GameScreen() {
       {gateError && <Text style={styles.gateError}>{gateError}</Text>}
     </Screen>;
   }
-  return <GameSession key={requestedKey} params={params} initialSession={null} />;
+  if (routeResolution.status === 'valid'
+    && canStartNewPuzzle(true, loaded.key, requestedKey, loaded.result.status)) {
+    return <GameSession key={requestedKey} params={paramsForRoute(routeResolution.route)} initialSession={null} />;
+  }
+  return <Screen style={styles.gateScreen}><Text style={styles.gateCopy}>Checking saved puzzle…</Text></Screen>;
+}
+
+function paramsForRoute(route: PuzzleSessionRoute): GameParams {
+  return {
+    categoryId: route.categoryId,
+    mode: route.mode,
+    seed: route.seed,
+    ...(route.onboardingStep === undefined ? {} : { onboardingStep: String(route.onboardingStep) }),
+    ...(route.dailyDate === undefined ? {} : { dailyDate: route.dailyDate }),
+  };
 }
 
 function paramsForSession(session: PuzzleSession): GameParams {
@@ -365,18 +400,18 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
   const analyticsStartedAt = useRef(initialSession?.analyticsStartedAtMs ?? Date.now());
   const completionSoundPlayed = useRef(false);
   const startTime = useRef(initialSession?.startedAtMs ?? Date.now());
-  const foundRef = useRef(foundWords);
-  foundRef.current = foundWords;
+  const foundRef = useRef(initialSession?.foundWords ?? []);
   const routeIsPlayableRef = useRef(false);
   const allowNavigationRef = useRef(false);
   const pendingExitAction = useRef<(() => void) | null>(null);
   const exitPromptOpen = useRef(false);
   const sessionWritesEnabled = useRef(true);
+  const appIsActiveRef = useRef(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const derivedCompletion = completionState.current ?? (foundWords.length === puzzle.words.length
     ? {
       stage: 0,
       finalScore: score + completionBonus(mode, timeLeft),
-      finalTime: mode === 'time' ? 120 - timeLeft : Math.floor((Date.now() - startTime.current) / 1000),
+      finalTime: getPuzzleCompletionTime(mode, elapsed, timeLeft),
     }
     : null);
   const sessionSnapshot = useMemo<PuzzleSession>(() => ({
@@ -397,8 +432,13 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
     updatedAtMs: Date.now(),
     ...(derivedCompletion ? { completion: derivedCompletion } : {}),
   }), [puzzleRoute, puzzle, score, elapsed, timeLeft, hints, foundWords, bonusWords, foundPaths, derivedCompletion]);
-  const sessionSnapshotRef = useRef(sessionSnapshot);
-  sessionSnapshotRef.current = sessionSnapshot;
+  const sessionSnapshotController = useRef<ReturnType<typeof createPuzzleSessionSnapshotController> | null>(null);
+  if (!sessionSnapshotController.current) {
+    sessionSnapshotController.current = createPuzzleSessionSnapshotController(sessionSnapshot);
+  }
+  const updateSessionSnapshot = useCallback((patch: Partial<PuzzleSession>) => {
+    return sessionSnapshotController.current!.update(patch);
+  }, []);
   const analyticsPuzzleType = onboarding ? 'onboarding' : daily ? 'daily' : 'standard';
   const recordAbandonment = useCallback(() => {
     if (!analyticsStarted.current || analyticsLifecycleEnded.current) return;
@@ -410,8 +450,8 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
     });
   }, [analyticsPuzzleType, mode]);
   const persistCurrentSession = useCallback(async () => {
-    if (!sessionWritesEnabled.current) return;
-    await savePuzzleSession(sessionSnapshotRef.current);
+    if (!sessionWritesEnabled.current || !routeIsPlayableRef.current) return;
+    await sessionSnapshotController.current!.persist(savePuzzleSession);
     setSessionSaveError(false);
   }, []);
   const requestExitPrompt = useCallback((action: () => void) => {
@@ -423,7 +463,7 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
   }, []);
   const confirmExitPuzzle = useCallback(async () => {
     try {
-      await savePuzzleSession(sessionSnapshotRef.current);
+      await sessionSnapshotController.current!.persist(savePuzzleSession);
       setSessionSaveError(false);
       const action = pendingExitAction.current;
       pendingExitAction.current = null;
@@ -447,12 +487,13 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
     if (analyticsStarted.current) return;
     analyticsStarted.current = true;
     analyticsStartedAt.current = Date.now();
+    updateSessionSnapshot({ analyticsStartedAtMs: analyticsStartedAt.current });
     trackAnalyticsEvent('puzzle_started', { mode, puzzle_type: analyticsPuzzleType });
     if (analyticsPuzzleType === 'daily') trackAnalyticsEvent('daily_puzzle_started', {});
-  }, [analyticsPuzzleType, mode]);
+  }, [analyticsPuzzleType, mode, updateSessionSnapshot]);
   useEffect(() => {
-    if (!sessionWritesEnabled.current) return;
-    void savePuzzleSession(sessionSnapshot).then(() => {
+    if (!sessionWritesEnabled.current || !routeIsPlayableRef.current) return;
+    void sessionSnapshotController.current!.persist(savePuzzleSession).then(() => {
       setSessionSaveError(false);
     }).catch(() => {
       setSessionSaveError(true);
@@ -460,6 +501,7 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
   }, [sessionSnapshot]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
+      appIsActiveRef.current = state === 'active';
       if (state !== 'active') void persistCurrentSession().catch(() => setSessionSaveError(true));
     });
     return () => subscription.remove();
@@ -504,7 +546,11 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
     const onEarned = createHintReward(
       puzzle.id,
       () => completionStarted.current ? null : activePuzzleKey.current,
-      (amount) => setHints((prev) => prev + amount),
+      (amount) => {
+        const nextHints = sessionSnapshotController.current!.snapshot().hints + amount;
+        updateSessionSnapshot({ hints: nextHints });
+        setHints(nextHints);
+      },
     );
     adPaused.current = true;
     const pausedAt = Date.now();
@@ -513,22 +559,20 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
       adPaused.current = false;
       // Keep the ad presentation out of classic-mode final-time bookkeeping.
       startTime.current += Date.now() - pausedAt;
+      updateSessionSnapshot({ startedAtMs: startTime.current });
     });
-  }, [hintAd.loading, hintAd.watch, foundWords.length, puzzle.id, puzzle.words.length]);
+  }, [hintAd.loading, hintAd.watch, foundWords.length, puzzle.id, puzzle.words.length, updateSessionSnapshot]);
 
   const persistCompletionStage = useCallback(async (completion: PuzzleSessionCompletion, stage: number) => {
     const updated = { ...completion, stage };
     completionState.current = updated;
     completionStage.current = stage;
-    const snapshot: PuzzleSession = {
-      ...sessionSnapshotRef.current,
+    const snapshot = updateSessionSnapshot({
       status: 'completing',
       completion: updated,
-      updatedAtMs: Date.now(),
-    };
-    sessionSnapshotRef.current = snapshot;
+    });
     await savePuzzleSession(snapshot);
-  }, []);
+  }, [updateSessionSnapshot]);
   const clearSessionAndNavigate = useCallback(async (destination: () => void) => {
     sessionWritesEnabled.current = false;
     try {
@@ -550,19 +594,16 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
     const initialCompletion = restoredCompletion ?? completionState.current ?? {
       stage: 0,
       finalScore: score + completionBonus(mode, timeLeft),
-      finalTime: mode === 'time' ? 120 - timeLeft : Math.floor((Date.now() - startTime.current) / 1000),
+      finalTime: getPuzzleCompletionTime(mode, elapsed, timeLeft),
     };
     completionState.current = initialCompletion;
     const finalScore = initialCompletion.finalScore;
     const finalTime = initialCompletion.finalTime;
     try {
-      const startSnapshot: PuzzleSession = {
-        ...sessionSnapshotRef.current,
+      const startSnapshot = updateSessionSnapshot({
         status: 'completing',
         completion: initialCompletion,
-        updatedAtMs: Date.now(),
-      };
-      sessionSnapshotRef.current = startSnapshot;
+      });
       await savePuzzleSession(startSnapshot);
       if (onboarding && requestedStep !== null) {
         if (completionStage.current < 1) {
@@ -644,7 +685,7 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
       completionWorkStarted.current = false;
       setFinishError(true);
     }
-  }, [awardPuzzleCompletion, category.id, clearSessionAndNavigate, completeLevel, completeOnboardingStep, completeDailyPuzzle, daily, mode, onboarding, persistCompletionStage, puzzle.id, rawDailyDate, requestedStep, router, score, timeLeft]);
+  }, [awardPuzzleCompletion, category.id, clearSessionAndNavigate, completeLevel, completeOnboardingStep, completeDailyPuzzle, daily, elapsed, mode, onboarding, persistCompletionStage, puzzle.id, rawDailyDate, requestedStep, router, score, timeLeft, updateSessionSnapshot]);
 
   const endTimeMode = useCallback(async () => {
     sessionWritesEnabled.current = false;
@@ -663,22 +704,34 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
 
   useEffect(() => {
     const timer = setInterval(() => {
-      if (completionStarted.current || adPaused.current) return;
-      if (mode === 'classic') setElapsed((value) => value + 1);
-      else setTimeLeft((value) => {
-        if (value <= 1) {
-          clearInterval(timer);
-          playSound('gameOver');
-          recordAbandonment();
-          void endTimeMode();
-          return 0;
-        }
-        if (value <= 30) playSound('countdown');
-        return value - 1;
-      });
+      if (!routeIsPlayableRef.current || !appIsActiveRef.current
+        || completionStarted.current || adPaused.current) return;
+      if (mode === 'classic') {
+        const nextElapsed = advanceActiveElapsedSeconds(
+          sessionSnapshotController.current!.snapshot().elapsedSeconds,
+          appIsActiveRef.current,
+        );
+        updateSessionSnapshot({ elapsedSeconds: nextElapsed });
+        setElapsed(nextElapsed);
+        return;
+      }
+      const currentTimeLeft = sessionSnapshotController.current!.snapshot().timeLeftSeconds;
+      if (currentTimeLeft <= 1) {
+        clearInterval(timer);
+        updateSessionSnapshot({ timeLeftSeconds: 0 });
+        setTimeLeft(0);
+        playSound('gameOver');
+        recordAbandonment();
+        void endTimeMode();
+        return;
+      }
+      if (currentTimeLeft <= 30) playSound('countdown');
+      const nextTimeLeft = currentTimeLeft - 1;
+      updateSessionSnapshot({ timeLeftSeconds: nextTimeLeft });
+      setTimeLeft(nextTimeLeft);
     }, 1000);
     return () => clearInterval(timer);
-  }, [category.id, endTimeMode, mode, recordAbandonment, score]);
+  }, [category.id, endTimeMode, mode, recordAbandonment, score, updateSessionSnapshot]);
 
   useEffect(() => {
     if (initialSession?.status === 'completing' && !restoredCompletionStarted.current) {
@@ -746,14 +799,43 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
     const reversed = selectedWord.split('').reverse().join('');
     const target = puzzle.words.find((word) => !foundRef.current.includes(word) && (word === selectedWord || word === reversed));
     if (target) {
-      setFoundWords((current) => current.includes(target) ? current : [...current, target]);
-      setFoundPaths((current) => ({ ...current, [target]: selectedWord === target ? selection : [...selection].reverse() }));
-      setScore((current) => scoreFoundWord(current, true));
+      const current = sessionSnapshotController.current!.snapshot();
+      if (current.foundWords.includes(target)) return;
+      const nextFoundWords = [...current.foundWords, target];
+      const nextFoundPaths = {
+        ...current.foundPaths,
+        [target]: selectedWord === target ? selection : [...selection].reverse(),
+      };
+      const nextScore = scoreFoundWord(current.score, true);
+      const completed = nextFoundWords.length === puzzle.words.length;
+      const completion = completed ? {
+        stage: 0,
+        finalScore: nextScore + completionBonus(mode, current.timeLeftSeconds),
+        finalTime: getPuzzleCompletionTime(mode, current.elapsedSeconds, current.timeLeftSeconds),
+      } : null;
+      foundRef.current = nextFoundWords;
+      completionState.current = completion;
+      updateSessionSnapshot({
+        status: completed ? 'completing' : 'active',
+        foundWords: nextFoundWords,
+        foundPaths: nextFoundPaths,
+        score: nextScore,
+        ...(completion ? { completion } : {}),
+      });
+      setFoundWords(nextFoundWords);
+      setFoundPaths(nextFoundPaths);
+      setScore(nextScore);
       playSound('correct');
       setFeedback('idle');
-    } else if (selectedWord.length >= 3 && BONUS_WORDS.has(selectedWord) && !bonusWords.includes(selectedWord) && !puzzle.words.includes(selectedWord)) {
-      setBonusWords((current) => [...current, selectedWord]);
-      setScore((current) => scoreFoundWord(current, false));
+    } else if (selectedWord.length >= 3 && BONUS_WORDS.has(selectedWord)
+      && !sessionSnapshotController.current!.snapshot().bonusWords.includes(selectedWord)
+      && !puzzle.words.includes(selectedWord)) {
+      const current = sessionSnapshotController.current!.snapshot();
+      const nextBonusWords = [...current.bonusWords, selectedWord];
+      const nextScore = scoreFoundWord(current.score, false);
+      updateSessionSnapshot({ bonusWords: nextBonusWords, score: nextScore });
+      setBonusWords(nextBonusWords);
+      setScore(nextScore);
       playSound('bonus');
       setFeedback('bonus');
     } else {
@@ -771,7 +853,7 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
     onPanResponderMove: (event) => updateSelection(cellFromEvent(event)),
     onPanResponderRelease: () => endSelection(false),
     onPanResponderTerminate: () => endSelection(true),
-  }), [bonusWords, puzzle]);
+  }), [puzzle]);
 
   const useHint = () => {
     if (hints <= 0 || hintTimeout.current || adPaused.current || completionStarted.current
@@ -793,7 +875,9 @@ function GameSession({ params, initialSession }: { params: GameParams; initialSe
       if (activePuzzleKey.current === puzzle.id) setHintCells([]);
     }, 1500);
     hintTimeout.current = timer;
-    setHints(value => Math.max(0, value - 1));
+    const nextHints = Math.max(0, sessionSnapshotController.current!.snapshot().hints - 1);
+    updateSessionSnapshot({ hints: nextHints });
+    setHints(nextHints);
     setHintCells(cells);
     trackAnalyticsEvent('hint_used', { game_mode: mode });
     playSound('hint');
