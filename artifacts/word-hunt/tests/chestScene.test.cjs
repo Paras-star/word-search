@@ -23,7 +23,7 @@ new Function('require', 'module', 'exports', js)(name => {
   };
   if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'Fragment' };
   if (name === 'react-native') return {
-    View: 'View', Image: 'Image', StyleSheet: { absoluteFill: { position: 'absolute' } },
+    View: 'View', Image: 'Image', StyleSheet: { absoluteFill: { position: 'absolute' }, create: value => value },
     useWindowDimensions: () => dimensions,
   };
   if (name.endsWith('chest-background.png')) return 789;
@@ -80,6 +80,19 @@ test('exceptional ratios retain the complete artwork and fill margins only with 
     assert.equal(background.props.pointerEvents, 'none');
     assert.equal(placement.props.children, 'chest');
   }
+});
+
+test('Android chest scenery and animated chest stay in separate, explicitly ordered native layers', () => {
+  const scene = ChestScene({ layout: getChestSceneLayout(393, 852), children: 'chest' });
+  assert.equal(scene.props.testID, 'chest-scene-root');
+  assert.equal(scene.props.collapsable, false);
+  const [background, placement] = scene.props.children;
+  assert.equal(background.props.testID, 'chest-scene-background');
+  assert.equal(background.props.collapsable, false);
+  assert.equal(background.props.style.at(-1).zIndex, 0);
+  assert.equal(placement.props.testID, 'chest-scene-placement');
+  assert.equal(placement.props.collapsable, false);
+  assert.equal(placement.props.style[0].zIndex, 1);
 });
 
 test('measured screen bounds take precedence and invalid layout events cannot collapse the scene', () => {

@@ -19,11 +19,14 @@ type Props = {
   onRevealed?: () => void;
   onPress?: () => void;
   disabled?: boolean;
+  onAnimationReadyChange?: (ready: boolean) => void;
   testID?: string;
   accessibilityLabel?: string;
 };
 
-export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, testID, accessibilityLabel }: Props) {
+export function ChestReveal({
+  opening, dumpling, onRevealed, onPress, disabled, onAnimationReadyChange, testID, accessibilityLabel,
+}: Props) {
   const [closedReady, setClosedReady] = useState(false);
   const [closedRetry, setClosedRetry] = useState(0);
   const [ready, setReady] = useState(false);
@@ -123,7 +126,13 @@ export function ChestReveal({ opening, dumpling, onRevealed, onPress, disabled, 
     })();
   }, [opening, dumpling, ready, decoded, frontDecoded]);
 
-  const interactive = !!onPress && !disabled && closedReady && ready && decoded && frontDecoded && !failed && !opening;
+  const animationReady = closedReady && ready && decoded && frontDecoded && !failed;
+  const interactive = !!onPress && !disabled && animationReady && !opening;
+
+  useEffect(() => {
+    onAnimationReadyChange?.(animationReady);
+  }, [animationReady, onAnimationReadyChange]);
+
   return (
     <View style={styles.stage} testID="chest-stage">
       <Pressable

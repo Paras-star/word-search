@@ -45,7 +45,7 @@ function scene(api, layout = { safeCover: false }) {
         useEffect: effect => { if (!effectRan) { effectRan = true; cleanup = effect(); } },
       };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'Fragment' };
-      if (name === 'react-native') return { View: 'View', StyleSheet: { absoluteFill: {} } };
+      if (name === 'react-native') return { View: 'View', StyleSheet: { absoluteFill: {}, create: value => value } };
       if (name === 'expo-image') return { Image: 'ExpoImage' };
       if (name === '@/services/chestSceneryPreparation') return { ...api, CHEST_SCENERY_SOURCE: 789 };
       throw Error(name);
