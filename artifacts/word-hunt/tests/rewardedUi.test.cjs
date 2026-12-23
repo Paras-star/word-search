@@ -31,7 +31,7 @@ test('gameplay shares its additive hint balance between the top use button and b
   assert.equal((source.match(/<RewardedAdButton/g) ?? []).length, 1);
   assert.match(source, /<Pressable accessible accessibilityRole="button" onPress=\{useHint\}[^>]*testID="hint-balance"/);
   assert.match(source, /label="WATCH AD ·"/);
-  assert.match(source, /setHints\(\(prev\) => prev \+ amount\)/);
+  assert.match(source, /const nextHints = sessionSnapshotController\.current!\.snapshot\(\)\.hints \+ amount;\s*updateSessionSnapshot\(\{ hints: nextHints \}\);\s*setHints\(nextHints\)/);
   assert.match(source, /activePuzzleKey\.current = null/);
   assert.match(source, /completionStarted\.current \? null : activePuzzleKey\.current/);
   assert.match(source, /completionStarted\.current \|\| adPaused\.current/);
@@ -39,7 +39,7 @@ test('gameplay shares its additive hint balance between the top use button and b
   assert.doesNotMatch(source, /showInterstitialAtTransition/);
   const rewardHandler = source.slice(source.indexOf('  const watchHintAd ='), source.indexOf('  const finish ='));
   assert.doesNotMatch(rewardHandler, /setHintCells|useHint\(|setHints\(3\)/);
-  assert.match(source, /setHints\(value => Math\.max\(0, value - 1\)\)/);
+  assert.match(source, /const nextHints = Math\.max\(0, sessionSnapshotController\.current!\.snapshot\(\)\.hints - 1\);\s*updateSessionSnapshot\(\{ hints: nextHints \}\);\s*setHints\(nextHints\)/);
 });
 
 test('level completion tracking preserves commit order and the original touch mapping', () => {

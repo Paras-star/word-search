@@ -59,22 +59,31 @@ test('letter-tap cues only fire for newly added cells, including the first grant
 function release({ word, selection, cancelled = false, bonusSet = new Set() }) {
   const state = { found: [], paths: {}, score: 0, feedback: 'idle', sounds: [], bonuses: [], selected: selection };
   const ref = { current: selection };
+  const foundRef = { current: state.found };
+  const snapshot = { foundWords: state.found, foundPaths: {}, score: 0, bonusWords: [], elapsedSeconds: 0, timeLeftSeconds: 120 };
+  const sessionSnapshotController = { current: {
+    snapshot: () => snapshot,
+    update(patch) { Object.assign(snapshot, patch); return snapshot; },
+  } };
   callback('endSelection', {
     selectedCellsRef: ref,
     setSelectedCells: value => { state.selected = value; },
     completionStarted: { current: false },
+    completionState: { current: null }, sessionSnapshotController,
+    updateSessionSnapshot: patch => sessionSnapshotController.current.update(patch),
+    completionBonus: () => 0, getPuzzleCompletionTime: () => snapshot.elapsedSeconds, mode: 'classic',
     lettersFor: () => word,
     puzzle: { grid: [], words: ['CAT'] },
-    foundRef: { current: state.found },
-    setFoundWords: update => { state.found = update(state.found); },
-    setFoundPaths: update => { state.paths = update(state.paths); },
-    setScore: update => { state.score = update(state.score); },
+    foundRef,
+    setFoundWords: value => { state.found = value; foundRef.current = value; },
+    setFoundPaths: value => { state.paths = value; },
+    setScore: value => { state.score = value; },
     scoreFoundWord: (score, target) => score + (target ? 10 : 5),
     playSound: sound => state.sounds.push(sound),
     setFeedback: value => { state.feedback = value; },
     BONUS_WORDS: bonusSet,
     bonusWords: [],
-    setBonusWords: update => { state.bonuses = update(state.bonuses); },
+    setBonusWords: value => { state.bonuses = value; },
   })(cancelled);
   return state;
 }
@@ -120,6 +129,15 @@ test('rewarded hints bank without consumption, automatic highlighting, or a hint
     const sounds = [];
     let hints = startingHints, earned, settle, requests = 0;
     const adPaused = { current: false };
+    const snapshot = { hints: startingHints, startedAtMs: 1000 };
+    const sessionSnapshotController = { current: {
+      snapshot: () => snapshot,
+      update(patch) {
+        Object.assign(snapshot, patch);
+        if (typeof patch.hints === 'number') hints = patch.hints;
+        return snapshot;
+      },
+    } };
     const watchHintAd = callback('watchHintAd', {
       adPaused,
       hintAd: {
@@ -135,7 +153,9 @@ test('rewarded hints bank without consumption, automatic highlighting, or a hint
       puzzle: { id: 'active', words: ['CAT'] },
       activePuzzleKey: { current: 'active' },
       createHintReward: benefits.exports.createHintReward,
-      setHints: update => { hints = update(hints); },
+      sessionSnapshotController,
+      updateSessionSnapshot: patch => sessionSnapshotController.current.update(patch),
+      setHints: value => { hints = value; },
       playSound: sound => sounds.push(sound),
       startTime: { current: Date.now() },
     });

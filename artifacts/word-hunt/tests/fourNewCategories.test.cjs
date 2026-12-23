@@ -70,13 +70,22 @@ const select = new Function('puzzle', 'lettersFor', 'selection', `
   const selectedCellsRef = { current: selection };
   const completionStarted = { current: false };
   const foundRef = { current: [] };
+  const snapshot = { foundWords: [], foundPaths: {}, score: 0, bonusWords: [], elapsedSeconds: 0, timeLeftSeconds: 120 };
+  const sessionSnapshotController = { current: {
+    snapshot: () => snapshot,
+    update(patch) { Object.assign(snapshot, patch); return snapshot; },
+  } };
+  const updateSessionSnapshot = patch => sessionSnapshotController.current.update(patch);
+  const completionState = { current: null };
   const bonusWords = [], BONUS_WORDS = new Set();
   let found = [], paths = {}, score = 0;
   const setSelectedCells = () => {};
-  const setFoundWords = update => { found = update(found); };
-  const setFoundPaths = update => { paths = update(paths); };
-  const setScore = update => { score = update(score); };
+  const setFoundWords = value => { found = value; foundRef.current = value; };
+  const setFoundPaths = value => { paths = value; };
+  const setScore = value => { score = value; };
   const scoreFoundWord = value => value;
+  const completionBonus = () => 0, getPuzzleCompletionTime = () => snapshot.elapsedSeconds;
+  const mode = 'classic';
   const playSound = () => {}, setFeedback = () => {}, setBonusWords = () => {};
   ${ts.transpileModule(`const endSelection = ${handler};`, {
     compilerOptions: { target: ts.ScriptTarget.ES2020 },
@@ -283,7 +292,7 @@ test('instrumented flow snapshots preserve Daily data, generation and persistenc
     [['game/progression.ts', 'services/storage.ts'],
       'e1033488153571d4ecb03cabe0bff55eb00e76c97deb17c83aa464b9ca8f0f19'],
     [['app/categories.tsx', 'app/game.tsx', 'app/mode.tsx', 'game/puzzle.ts'],
-      '2cc04a22a362e6e1d11ece9dd07868134ae23f1ddc90cd00c0f95431f8fa7c4e'],
+      '3267c2374527f5ce9d22e738eaba11febaf4418af0bfa87585c5cbe45ec049c3'],
   ];
   for (const [files, expectedHash] of groups) {
     const hash = crypto.createHash('sha256');

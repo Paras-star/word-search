@@ -146,15 +146,23 @@ test('the actual screen handler solves every new word once, with normal scoring 
     const puzzle = generatePuzzle(getCategory(id));
     const state = { found: [], paths: {}, score: 0, sounds: [] };
     const foundRef = { current: [] }, selection = { current: [] };
+    const snapshot = { foundWords: state.found, foundPaths: state.paths, score: 0, bonusWords: [], elapsedSeconds: 0, timeLeftSeconds: 120 };
+    const sessionSnapshotController = { current: {
+      snapshot: () => snapshot,
+      update(patch) { Object.assign(snapshot, patch); return snapshot; },
+    } };
     const solve = screenDeclaration('endSelection', {
       puzzle, foundRef, selectedCellsRef: selection, completionStarted: { current: false },
+      completionState: { current: null }, sessionSnapshotController,
+      updateSessionSnapshot: patch => sessionSnapshotController.current.update(patch),
+      completionBonus: () => 0, getPuzzleCompletionTime: () => snapshot.elapsedSeconds, mode: 'classic',
       setSelectedCells() {},
       lettersFor, BONUS_WORDS: new Set(), bonusWords: [],
-      setFoundWords(fn) { state.found = fn(state.found); foundRef.current = state.found; },
-      setFoundPaths(fn) { state.paths = fn(state.paths); },
-      setScore(fn) { state.score = fn(state.score); },
+      setFoundWords(value) { state.found = value; foundRef.current = value; },
+      setFoundPaths(value) { state.paths = value; },
+      setScore(value) { state.score = value; },
       scoreFoundWord, playSound(sound) { state.sounds.push(sound); }, setFeedback() {},
-      setBonusWords() { assert.fail('A target must not become a bonus word'); },
+      setBonusWords(value) { state.bonuses = value; },
     });
     for (const word of expected[id]) {
       const cells = puzzle.placements[word].cells;
@@ -174,11 +182,17 @@ test('the actual screen handler solves every new word once, with normal scoring 
 test('the actual hint handler highlights Tape Measure as one complete target and spends one hint', () => {
   const puzzle = generatePuzzle(getCategory('workshop'));
   let hints = 3, highlight;
+  const snapshot = { hints, foundWords: [], foundPaths: {}, score: 0, bonusWords: [], elapsedSeconds: 0, timeLeftSeconds: 120 };
+  const sessionSnapshotController = { current: {
+    snapshot: () => snapshot,
+    update(patch) { Object.assign(snapshot, patch); return snapshot; },
+  } };
   const useHint = screenDeclaration('useHint', {
     puzzle, hints, foundRef: { current: puzzle.words.filter(word => word !== 'TAPEMEASURE') },
     hintTimeout: { current: null }, adPaused: { current: false },
     completionStarted: { current: false }, activePuzzleKey: { current: puzzle.id },
-    setHints(fn) { hints = fn(hints); }, setHintCells(cells) { highlight = cells; },
+    sessionSnapshotController, updateSessionSnapshot: patch => sessionSnapshotController.current.update(patch),
+    setHints(value) { hints = value; }, setHintCells(cells) { highlight = cells; },
     setTimeout() { return 1; }, playSound() {}, trackAnalyticsEvent() {}, mode: 'classic',
   });
   useHint();

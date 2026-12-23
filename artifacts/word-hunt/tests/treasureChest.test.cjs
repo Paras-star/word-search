@@ -378,7 +378,7 @@ const protectedGroups = {
   // Shared category background/prepared image reuse. The unfinished-puzzle
   // repair adds validated session restore, guarded navigation and idempotent
   // completion; selectionRendering.test.cjs still pins selection and hint logic.
-  gameplay: [['game', 'app/game.tsx'], '323625ccd7fc9f59976e86fb17a72acd19d2d3a30059a8c38eb7a056da2be6be'],
+  gameplay: [['game', 'app/game.tsx'], '2f5e6b5db4019d31f323138a91520195960cbfcb00488451992eae25ff74bb91'],
   // Retains the authorized Continue-only interstitial transition/cancellation API.
   // AdMob app.json fields are asserted directly in nativeAdConfig.test.cjs;
   // keep this fingerprint scoped to ad runtime behavior and unit constants.
