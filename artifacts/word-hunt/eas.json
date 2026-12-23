@@ -7,6 +7,14 @@
         "buildType": "apk"
       }
     },
+    "preview": {
+      "pnpm": "10.26.1",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk",
+        "image": "ubuntu-26.04-jdk-17-ndk-r27b-sdk-57"
+      }
+    },
     "production": {
       "pnpm": "10.26.1",
       "buildArtifactPaths": [
