@@ -168,7 +168,6 @@ export function ChestReveal({
         accessibilityState={{ disabled: !interactive }} testID={testID} style={styles.fill}
         onPressIn={() => logPressEvent('press-in')}
         onPressOut={() => logPressEvent('press-out')}
-        onResponderTerminate={() => logPressEvent('responder-terminate')}
         onLayout={event => {
           const width = event.nativeEvent.layout.width;
           if (width > 0 && !layoutReady) setLayoutReady(true);

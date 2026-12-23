@@ -1,7 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { homeColors } from '@/constants/homePalette';
-import { advanceOnboarding, awardDailyPuzzle, loadProgress, saveProgress, STARTING_COINS, type GameProgress } from '@/services/storage';
+import {
+  advanceOnboarding,
+  awardDailyPuzzle,
+  awardPuzzleCompletion as awardPuzzleCompletionToProgress,
+  loadProgress,
+  saveProgress,
+  STARTING_COINS,
+  type GameProgress,
+} from '@/services/storage';
 import { playSound } from '@/services/audio';
 import { withGameStateLock } from '@/services/gameStateLock';
 import { purchaseTreasureChest, type TreasurePurchaseResult } from '@/services/treasureChest';
@@ -13,9 +21,10 @@ type GameContextValue = {
   onboardingStep: number;
   hydrated: boolean;
   awardCoins: (amount: number) => Promise<void>;
+  awardPuzzleCompletion: (puzzleId: string, amount: number) => Promise<boolean>;
   completeLevel: (categoryId: string) => Promise<void>;
   completeOnboardingStep: (step: number) => Promise<boolean>;
-  completeDailyPuzzle: (dateKey: string) => Promise<boolean>;
+  completeDailyPuzzle: (dateKey: string, allowExpiredResume?: boolean) => Promise<boolean>;
   purchaseTreasureChest: (requestId: string) => Promise<TreasurePurchaseResult>;
 };
 
@@ -92,6 +101,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       if (amount > 0) playSound('coins');
       installProgress(next);
     }),
+    awardPuzzleCompletion: (puzzleId, amount) => queueSave(async () => {
+      const saved = await loadProgress();
+      const next = awardPuzzleCompletionToProgress(saved, puzzleId, amount);
+      if (!next) {
+        installProgress(saved);
+        return false;
+      }
+      await saveProgress(next);
+      if (amount > 0) playSound('coins');
+      installProgress(next);
+      return true;
+    }),
     completeLevel: (categoryId) => queueSave(async () => {
       const saved = await loadProgress();
       if (saved.completedLevels.includes(categoryId)) {
@@ -114,11 +135,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       installProgress(next);
       return true;
     }),
-    completeDailyPuzzle: (dateKey) => queueSave(async () => {
+    completeDailyPuzzle: (dateKey, allowExpiredResume = false) => queueSave(async () => {
       // Read inside the serialized queue: if storage committed but lost its
       // acknowledgment, retrying must not award the date a second time.
       const saved = await loadProgress();
-      const next = awardDailyPuzzle(saved, dateKey);
+      const next = awardDailyPuzzle(saved, dateKey, new Date(), allowExpiredResume);
       if (!next) {
         installProgress(saved);
         return false;

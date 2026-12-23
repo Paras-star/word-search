@@ -43,3 +43,14 @@ test('Collection is slightly smaller and the supplied PNG is preserved at origin
   assert.equal(asset.readUInt32BE(16), 2129);
   assert.equal(asset.readUInt32BE(20), 738);
 });
+
+test('Home offers resume and confirmed abandonment for a saved puzzle', () => {
+  assert.match(homeSource, /loadPuzzleSession\(\)/);
+  assert.match(homeSource, /testID="resume-puzzle-button"/);
+  assert.match(homeSource, /params: \{ resume: '1' \}/);
+  assert.match(homeSource, /testID="abandon-saved-puzzle-button"/);
+  assert.match(homeSource, /Abandon the saved puzzle\?/);
+  assert.match(homeSource, /Keep Puzzle/);
+  assert.match(homeSource, /clearPuzzleSession\(\)/);
+  assert.match(homeSource, /testID="remove-damaged-puzzle-button"/);
+});

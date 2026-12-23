@@ -25,7 +25,7 @@ test('Home wires a separate 100-coin action below the unchanged 700-coin chest',
 
 test('gameplay shares its additive hint balance between the top use button and bottom rewarded control', () => {
   const source = read('app/game.tsx');
-  assert.match(source, /const \[hints, setHints\] = useState\(3\)/);
+  assert.match(source, /const \[hints, setHints\] = useState\(initialSession\?\.hints \?\? 3\)/);
   assert.doesNotMatch(source, /testID="(?:use-hint-button|hint-button)"|USE HINT|NO HINTS LEFT/);
   assert.match(source, /testID="hint-rewarded-button"/);
   assert.equal((source.match(/<RewardedAdButton/g) ?? []).length, 1);
@@ -54,7 +54,8 @@ test('level completion tracking preserves commit order and the original touch ma
     assert.equal(crypto.createHash('sha256').update(block).digest('hex'), expected, start);
   }
   const finish = source.slice(source.indexOf('  const finish ='), source.indexOf('\n\n', source.indexOf('  const finish =')));
-  assert.match(finish, /await awardCoins\(50\)/);
+  assert.match(finish, /await awardPuzzleCompletion\(puzzle\.id, 50\)/);
+  assert.match(finish, /await persistCompletionStage\(initialCompletion, 1\)/);
   assert.match(finish, /await completeLevel\(category\.id\)/);
   assert.match(finish, /await rewardGateway\.onPuzzleCompleted/);
   assert.ok(finish.indexOf('await completeLevel(category.id)') < finish.indexOf('await rewardGateway.onPuzzleCompleted'));

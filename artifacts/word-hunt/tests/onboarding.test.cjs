@@ -105,6 +105,20 @@ test('invalid saved progress is not silently reset', async () => {
   await assert.rejects(api.loadProgress(), /invalid/);
 });
 
+test('standard puzzle completion coins are persisted once per puzzle identity', async () => {
+  const { api } = storageHarness({
+    '@word-hunt/progress-v2': JSON.stringify({ coins: 200, completedLevels: ['animals'], onboardingStep: 6 }),
+  });
+  const progress = await api.loadProgress();
+  const earned = api.awardPuzzleCompletion(progress, 'animals-seed-1', 50);
+  assert.equal(earned.coins, 250);
+  assert.deepEqual(earned.completedPuzzleRewards, ['animals-seed-1']);
+  await api.saveProgress(earned);
+  const restored = await api.loadProgress();
+  assert.equal(api.awardPuzzleCompletion(restored, 'animals-seed-1', 50), null);
+  assert.equal(api.awardPuzzleCompletion(restored, 'animals-seed-2', 50).coins, 300);
+});
+
 test('six deterministic onboarding puzzles honor word count and placement restrictions', () => {
   const { generatePuzzle } = loadTypeScript('game/puzzle.ts');
   const { ONBOARDING_STEPS } = loadTypeScript('game/onboarding.ts');

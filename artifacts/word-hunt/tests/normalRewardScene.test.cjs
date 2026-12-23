@@ -202,9 +202,11 @@ test('chest status distinguishes loading, preparation, readiness and completed a
   assert.equal(api.getChestStatusMessage({ ...ready, animationReady: false, statusMessage: 'Chest is Ready!' }), 'Preparing chest…');
   assert.equal(api.getChestStatusMessage({ ...ready, animationReady: false, statusMessage: '700 coins required.' }), '700 coins required.');
   assert.equal(api.getChestStatusMessage({ ...ready, loading: true }), 'Loading reward…');
+  assert.equal(api.getChestStatusMessage({ ...ready, busy: true }), 'Opening chest…');
   assert.equal(api.getChestStatusMessage({ ...ready, busy: true, loading: true }), 'Opening chest…');
   assert.equal(api.getChestStatusMessage({ ...ready, opening: true }), null);
   assert.equal(api.getChestStatusMessage({ ...ready, revealed: true }), null);
+  assert.equal(api.getChestStatusMessage({ ...ready, revealed: true, busy: true }), null);
 });
 
 test('supplied image buttons preserve their proportions and forward the existing actions across their full area', () => {

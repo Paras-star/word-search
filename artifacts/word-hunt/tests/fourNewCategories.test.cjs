@@ -281,9 +281,9 @@ test('instrumented flow snapshots preserve Daily data, generation and persistenc
     [['app/daily.tsx', 'data/dailyWords.ts', 'game/daily.ts', 'game/dailyPuzzle.ts'],
       'd497b7913e7846162bb436b2dce9c1665f8c1c1fb16ebb459069637e10437c33'],
     [['game/progression.ts', 'services/storage.ts'],
-      '731448cfb617715699b3e95c65902ff4e0de15f36c77647c360cd965a05c9a02'],
+      'e1033488153571d4ecb03cabe0bff55eb00e76c97deb17c83aa464b9ca8f0f19'],
     [['app/categories.tsx', 'app/game.tsx', 'app/mode.tsx', 'game/puzzle.ts'],
-      'bfd1a2d3100d3406351e5831dc74afa6ee2a66bbb900c7689fbcb3b2c1e9a15e'],
+      '2cc04a22a362e6e1d11ece9dd07868134ae23f1ddc90cd00c0f95431f8fa7c4e'],
   ];
   for (const [files, expectedHash] of groups) {
     const hash = crypto.createHash('sha256');
