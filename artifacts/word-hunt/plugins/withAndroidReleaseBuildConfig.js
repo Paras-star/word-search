@@ -1,7 +1,36 @@
-const { withAppBuildGradle } = require('expo/config-plugins');
+const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugins');
 
 const materialDependency =
   'implementation("com.google.android.material:material:1.14.0")';
+const optimizedResourceShrinkingProperty = {
+  type: 'property',
+  key: 'android.r8.optimizedResourceShrinking',
+  value: 'true',
+};
+
+function ensureOptimizedResourceShrinking(contents) {
+  let hasProperty = false;
+
+  const normalizedContents = contents.flatMap((property) => {
+    if (
+      property.type !== 'property' ||
+      property.key !== optimizedResourceShrinkingProperty.key
+    ) {
+      return [property];
+    }
+
+    if (hasProperty) return [];
+    hasProperty = true;
+
+    return [{ ...property, value: optimizedResourceShrinkingProperty.value }];
+  });
+
+  if (!hasProperty) {
+    normalizedContents.push({ ...optimizedResourceShrinkingProperty });
+  }
+
+  return normalizedContents;
+}
 
 function useOptimizedProguardFile(contents) {
   const optimizedFile =
@@ -40,6 +69,11 @@ function addMaterialEdgeToEdgeFix(contents) {
 }
 
 function withAndroidReleaseBuildConfig(config) {
+  config = withGradleProperties(config, (config) => {
+    config.modResults = ensureOptimizedResourceShrinking(config.modResults);
+    return config;
+  });
+
   return withAppBuildGradle(config, (config) => {
     const optimizedContents = useOptimizedProguardFile(
       config.modResults.contents,
@@ -50,5 +84,7 @@ function withAndroidReleaseBuildConfig(config) {
 }
 
 module.exports = withAndroidReleaseBuildConfig;
+module.exports.ensureOptimizedResourceShrinking =
+  ensureOptimizedResourceShrinking;
 module.exports.useOptimizedProguardFile = useOptimizedProguardFile;
 module.exports.addMaterialEdgeToEdgeFix = addMaterialEdgeToEdgeFix;
