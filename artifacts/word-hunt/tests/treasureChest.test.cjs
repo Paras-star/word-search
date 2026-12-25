@@ -241,6 +241,21 @@ test('normal puzzle rarity distribution remains 50/27/14/7/2 and never charges 7
   assert.equal((await h.rewards.getCollection()).rewards.length, 1);
 });
 
+test('retrying a completed puzzle reuses its reward instead of generating a second collection entry', async () => {
+  const h = harness(700);
+  const completion = { puzzleId: 'same-puzzle', categoryId: 'animals', mode: 'classic', score: 50 };
+  const first = await h.rewards.generateAndPersistReward(completion);
+  await h.rewards.collectReward(first.id);
+
+  const retried = await h.rewards.generateAndPersistReward(completion);
+  const collection = await h.rewards.getCollection();
+  assert.equal(retried.id, first.id);
+  assert.equal(collection.rewards.length, 1);
+  assert.equal(collection.rewards[0].collectionState, 'collected');
+  assert.deepEqual(collection.ownedDumplingIds, [first.dumplingId]);
+  assert.equal((await h.rewards.getPendingReward()), null);
+});
+
 test('paid purchase leaves an existing normal pending reward intact', async () => {
   const h = harness(1400);
   const normal = await h.rewards.generateAndPersistReward({ puzzleId: 'normal-first', categoryId: 'animals', mode: 'classic', score: 5 });
@@ -360,13 +375,10 @@ const protectedGroups = {
   // retains byte-identical completion/touch guards. The narrowly scoped diagonal
   // gesture tolerance is covered by selectionGestureTolerance.test.cjs and the
   // existing selection logic hashes.
-  // Shared category background/prepared image reuse. Phase 2's isolated
-  // introductory/Daily background is stripped below. The user also approved
-  // presentation-only render isolation; selectionRendering.test.cjs separately
-  // freezes the original input, timer, completion, hint, and generation logic.
-  // The new category target layouts only extend the existing 16-word display
-  // allowlist; puzzle generation and gameplay behavior remain protected.
-  gameplay: [['game', 'app/game.tsx'], 'ef53cdb4ab26a7b2d856d9b3e63f6358b61db2c24926e70c273f9239107ac635'],
+  // Shared category background/prepared image reuse. The unfinished-puzzle
+  // repair adds validated session restore, guarded navigation and idempotent
+  // completion; selectionRendering.test.cjs still pins selection and hint logic.
+  gameplay: [['game', 'app/game.tsx'], '2f5e6b5db4019d31f323138a91520195960cbfcb00488451992eae25ff74bb91'],
   // Retains the authorized Continue-only interstitial transition/cancellation API.
   // AdMob app.json fields are asserted directly in nativeAdConfig.test.cjs;
   // keep this fingerprint scoped to ad runtime behavior and unit constants.

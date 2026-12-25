@@ -106,6 +106,8 @@ function createRewardId(puzzleId: string): string {
 export async function generateAndPersistReward(completion: PuzzleCompletion): Promise<DumplingReward> {
   return withGameStateLock(async () => {
     const store = await loadRewardStore();
+    const existingForPuzzle = store.rewards.find((reward) => reward.puzzleId === completion.puzzleId);
+    if (existingForPuzzle) return existingForPuzzle;
     const existingPending = store.pendingRewardId
       ? store.rewards.find((reward) => reward.id === store.pendingRewardId && reward.collectionState === 'earned')
       : undefined;

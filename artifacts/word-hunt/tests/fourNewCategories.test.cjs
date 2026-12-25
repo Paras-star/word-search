@@ -70,13 +70,22 @@ const select = new Function('puzzle', 'lettersFor', 'selection', `
   const selectedCellsRef = { current: selection };
   const completionStarted = { current: false };
   const foundRef = { current: [] };
+  const snapshot = { foundWords: [], foundPaths: {}, score: 0, bonusWords: [], elapsedSeconds: 0, timeLeftSeconds: 120 };
+  const sessionSnapshotController = { current: {
+    snapshot: () => snapshot,
+    update(patch) { Object.assign(snapshot, patch); return snapshot; },
+  } };
+  const updateSessionSnapshot = patch => sessionSnapshotController.current.update(patch);
+  const completionState = { current: null };
   const bonusWords = [], BONUS_WORDS = new Set();
   let found = [], paths = {}, score = 0;
   const setSelectedCells = () => {};
-  const setFoundWords = update => { found = update(found); };
-  const setFoundPaths = update => { paths = update(paths); };
-  const setScore = update => { score = update(score); };
+  const setFoundWords = value => { found = value; foundRef.current = value; };
+  const setFoundPaths = value => { paths = value; };
+  const setScore = value => { score = value; };
   const scoreFoundWord = value => value;
+  const completionBonus = () => 0, getPuzzleCompletionTime = () => snapshot.elapsedSeconds;
+  const mode = 'classic';
   const playSound = () => {}, setFeedback = () => {}, setBonusWords = () => {};
   ${ts.transpileModule(`const endSelection = ${handler};`, {
     compilerOptions: { target: ts.ScriptTarget.ES2020 },
@@ -281,9 +290,9 @@ test('instrumented flow snapshots preserve Daily data, generation and persistenc
     [['app/daily.tsx', 'data/dailyWords.ts', 'game/daily.ts', 'game/dailyPuzzle.ts'],
       'd497b7913e7846162bb436b2dce9c1665f8c1c1fb16ebb459069637e10437c33'],
     [['game/progression.ts', 'services/storage.ts'],
-      '731448cfb617715699b3e95c65902ff4e0de15f36c77647c360cd965a05c9a02'],
+      'e1033488153571d4ecb03cabe0bff55eb00e76c97deb17c83aa464b9ca8f0f19'],
     [['app/categories.tsx', 'app/game.tsx', 'app/mode.tsx', 'game/puzzle.ts'],
-      'bfd1a2d3100d3406351e5831dc74afa6ee2a66bbb900c7689fbcb3b2c1e9a15e'],
+      '3267c2374527f5ce9d22e738eaba11febaf4418af0bfa87585c5cbe45ec049c3'],
   ];
   for (const [files, expectedHash] of groups) {
     const hash = crypto.createHash('sha256');

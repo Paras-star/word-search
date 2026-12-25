@@ -114,9 +114,9 @@ type ChestStatusInput = {
 export function getChestStatusMessage({
   loading, busy, opening, revealed, chestDisabled, animationReady, hasReward, statusMessage,
 }: ChestStatusInput): string | null {
+  if (revealed) return null;
   if (busy) return 'Opening chest…';
   if (loading) return 'Loading reward…';
-  if (revealed) return null;
   if (opening && animationReady) return null;
   if (statusMessage && statusMessage !== 'Chest is Ready!') return statusMessage;
   if (!animationReady || chestDisabled) return 'Preparing chest…';

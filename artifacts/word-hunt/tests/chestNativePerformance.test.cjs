@@ -210,3 +210,10 @@ test('each selected reward object supplies its exact reveal image, displayed nam
   const empty = renderNativeReveal(null);
   assert.equal(find(empty, 'chest-reward-image'), undefined, 'a missing selection cannot fall back to unrelated art');
 });
+
+test('native chest keeps supported press diagnostics and omits the overwritten responder callback', () => {
+  const source = fs.readFileSync(path.join(root, 'components/ChestReveal.native.tsx'), 'utf8');
+  assert.match(source, /onPressIn=\{\(\) => logPressEvent\('press-in'\)\}/);
+  assert.match(source, /onPressOut=\{\(\) => logPressEvent\('press-out'\)\}/);
+  assert.doesNotMatch(source, /onResponderTerminate/);
+});

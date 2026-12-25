@@ -42,6 +42,12 @@ const sameCell = (a, b) => a.row === b.row && a.col === b.col;
 function selectionHarness(start, grid, words) {
   const state = { selected: [start], found: [], paths: {}, score: 0, feedback: 'idle' };
   const selectedCellsRef = { current: [start] };
+  const foundRef = { current: state.found };
+  const snapshot = { foundWords: state.found, foundPaths: {}, score: 0, bonusWords: [], elapsedSeconds: 0, timeLeftSeconds: 120 };
+  const sessionSnapshotController = { current: {
+    snapshot: () => snapshot,
+    update(patch) { Object.assign(snapshot, patch); return snapshot; },
+  } };
   const update = loadFunction('updateSelection', {
     selectedCellsRef, puzzle: { size: grid.length }, sameCell, lineCells: puzzle.lineCells,
     nearCurrentLine: loadFunction('nearCurrentLine', { lineCells: puzzle.lineCells }, 'function'),
@@ -50,19 +56,22 @@ function selectionHarness(start, grid, words) {
   });
   const end = loadFunction('endSelection', {
     selectedCellsRef, completionStarted: { current: false },
+    completionState: { current: null }, sessionSnapshotController,
+    updateSessionSnapshot: patch => sessionSnapshotController.current.update(patch),
+    completionBonus: () => 0, getPuzzleCompletionTime: () => snapshot.elapsedSeconds, mode: 'classic',
     setSelectedCells: cells => { state.selected = cells; },
     lettersFor: puzzle.lettersFor,
     puzzle: { grid, words },
-    foundRef: { current: state.found },
-    setFoundWords: update => { state.found = update(state.found); },
-    setFoundPaths: update => { state.paths = update(state.paths); },
-    setScore: update => { state.score = update(state.score); },
+    foundRef,
+    setFoundWords: value => { state.found = value; foundRef.current = value; },
+    setFoundPaths: value => { state.paths = value; },
+    setScore: value => { state.score = value; },
     scoreFoundWord: score => score + 10,
     playSound: () => {},
     setFeedback: value => { state.feedback = value; },
     BONUS_WORDS: new Set(),
     bonusWords: [],
-    setBonusWords: () => assert.fail('unexpected bonus word'),
+    setBonusWords: () => {},
   });
   return { state, selectedCellsRef, update, end };
 }

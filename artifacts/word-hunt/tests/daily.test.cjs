@@ -268,6 +268,19 @@ test('daily completion cannot bypass onboarding', async () => {
   assert.throws(() => api.awardDailyPuzzle(progress, '2025-09-25', localDate(2025, 8, 25)), /not available/);
 });
 
+test('a restored Daily session can finish after its date expires but cannot award future dates', async () => {
+  const { api } = storageHarness({
+    [PROGRESS_KEY]: JSON.stringify({ coins: 100, completedLevels: [], onboardingStep: 6 }),
+  });
+  const progress = await api.loadProgress();
+  const today = localDate(2026, 10, 25);
+  assert.throws(() => api.awardDailyPuzzle(progress, '2025-09-25', today), /not available/);
+  const resumed = api.awardDailyPuzzle(progress, '2025-09-25', today, true);
+  assert.equal(resumed.coins, 120);
+  assert.deepEqual(resumed.completedDailyPuzzles, ['2025-09-25']);
+  assert.throws(() => api.awardDailyPuzzle(progress, '2026-11-26', today, true), /not available/);
+});
+
 test('retry after a lost storage response reloads the recorded award and cannot award twice', async () => {
   const initial = {
     coins: 80,

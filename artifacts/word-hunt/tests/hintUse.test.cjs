@@ -28,6 +28,15 @@ new Function('exports', ts.transpileModule(fs.readFileSync(path.join(root, 'serv
 function harness(startingHints = 3) {
   const cells = [{ row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }];
   const state = { hints: startingHints, highlight: [], sounds: [], timers: [], earned: null, requests: 0 };
+  const snapshot = { hints: startingHints, foundWords: [], foundPaths: {}, score: 0, bonusWords: [], elapsedSeconds: 0, timeLeftSeconds: 120 };
+  const sessionSnapshotController = { current: {
+    snapshot: () => snapshot,
+    update(patch) {
+      Object.assign(snapshot, patch);
+      if (typeof patch.hints === 'number') state.hints = patch.hints;
+      return snapshot;
+    },
+  } };
   const bindings = {
     puzzle: { id: 'puzzle', grid: [['C', 'A', 'T']], words: ['CAT'], placements: { CAT: { cells } } },
     foundRef: { current: [] },
@@ -35,7 +44,8 @@ function harness(startingHints = 3) {
     adPaused: { current: false },
     completionStarted: { current: false },
     activePuzzleKey: { current: 'puzzle' },
-    setHints: update => { state.hints = update(state.hints); },
+    sessionSnapshotController, updateSessionSnapshot: patch => sessionSnapshotController.current.update(patch),
+    setHints: value => { state.hints = value; },
     setHintCells: value => { state.highlight = value; },
     trackAnalyticsEvent() {}, mode: 'classic',
     playSound: sound => state.sounds.push(sound),

@@ -25,13 +25,13 @@ test('Home wires a separate 100-coin action below the unchanged 700-coin chest',
 
 test('gameplay shares its additive hint balance between the top use button and bottom rewarded control', () => {
   const source = read('app/game.tsx');
-  assert.match(source, /const \[hints, setHints\] = useState\(3\)/);
+  assert.match(source, /const \[hints, setHints\] = useState\(initialSession\?\.hints \?\? 3\)/);
   assert.doesNotMatch(source, /testID="(?:use-hint-button|hint-button)"|USE HINT|NO HINTS LEFT/);
   assert.match(source, /testID="hint-rewarded-button"/);
   assert.equal((source.match(/<RewardedAdButton/g) ?? []).length, 1);
   assert.match(source, /<Pressable accessible accessibilityRole="button" onPress=\{useHint\}[^>]*testID="hint-balance"/);
   assert.match(source, /label="WATCH AD ·"/);
-  assert.match(source, /setHints\(\(prev\) => prev \+ amount\)/);
+  assert.match(source, /const nextHints = sessionSnapshotController\.current!\.snapshot\(\)\.hints \+ amount;\s*updateSessionSnapshot\(\{ hints: nextHints \}\);\s*setHints\(nextHints\)/);
   assert.match(source, /activePuzzleKey\.current = null/);
   assert.match(source, /completionStarted\.current \? null : activePuzzleKey\.current/);
   assert.match(source, /completionStarted\.current \|\| adPaused\.current/);
@@ -39,7 +39,7 @@ test('gameplay shares its additive hint balance between the top use button and b
   assert.doesNotMatch(source, /showInterstitialAtTransition/);
   const rewardHandler = source.slice(source.indexOf('  const watchHintAd ='), source.indexOf('  const finish ='));
   assert.doesNotMatch(rewardHandler, /setHintCells|useHint\(|setHints\(3\)/);
-  assert.match(source, /setHints\(value => Math\.max\(0, value - 1\)\)/);
+  assert.match(source, /const nextHints = Math\.max\(0, sessionSnapshotController\.current!\.snapshot\(\)\.hints - 1\);\s*updateSessionSnapshot\(\{ hints: nextHints \}\);\s*setHints\(nextHints\)/);
 });
 
 test('level completion tracking preserves commit order and the original touch mapping', () => {
@@ -54,7 +54,8 @@ test('level completion tracking preserves commit order and the original touch ma
     assert.equal(crypto.createHash('sha256').update(block).digest('hex'), expected, start);
   }
   const finish = source.slice(source.indexOf('  const finish ='), source.indexOf('\n\n', source.indexOf('  const finish =')));
-  assert.match(finish, /await awardCoins\(50\)/);
+  assert.match(finish, /await awardPuzzleCompletion\(puzzle\.id, 50\)/);
+  assert.match(finish, /await persistCompletionStage\(initialCompletion, 1\)/);
   assert.match(finish, /await completeLevel\(category\.id\)/);
   assert.match(finish, /await rewardGateway\.onPuzzleCompleted/);
   assert.ok(finish.indexOf('await completeLevel(category.id)') < finish.indexOf('await rewardGateway.onPuzzleCompleted'));

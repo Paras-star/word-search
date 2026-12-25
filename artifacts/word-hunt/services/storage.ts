@@ -43,6 +43,7 @@ export type GameProgress = {
   completedLevels: string[];
   onboardingStep: number;
   completedDailyPuzzles?: string[];
+  completedPuzzleRewards?: string[];
 };
 
 function parseNumber(value: string | null, fallback: number): number {
@@ -71,7 +72,10 @@ function parseProgress(raw: string): GameProgress {
     || !progress.completedLevels.every((id) => typeof id === 'string')
     || (progress.completedDailyPuzzles !== undefined
       && (!Array.isArray(progress.completedDailyPuzzles)
-        || !progress.completedDailyPuzzles.every((key) => typeof key === 'string' && parseLocalDateKey(key))))) {
+        || !progress.completedDailyPuzzles.every((key) => typeof key === 'string' && parseLocalDateKey(key))))
+    || (progress.completedPuzzleRewards !== undefined
+      && (!Array.isArray(progress.completedPuzzleRewards)
+        || !progress.completedPuzzleRewards.every((id) => typeof id === 'string' && id.length > 0)))) {
     throw new Error('Saved progress is invalid');
   }
   return {
@@ -80,6 +84,8 @@ function parseProgress(raw: string): GameProgress {
     onboardingStep: progress.onboardingStep!,
     ...(progress.completedDailyPuzzles === undefined
       ? {} : { completedDailyPuzzles: [...new Set(progress.completedDailyPuzzles)] }),
+    ...(progress.completedPuzzleRewards === undefined
+      ? {} : { completedPuzzleRewards: [...new Set(progress.completedPuzzleRewards)] }),
   };
 }
 
@@ -105,8 +111,29 @@ export function advanceOnboarding(progress: GameProgress, step: number): GamePro
   return { ...progress, coins: progress.coins + 10, onboardingStep: step + 1 };
 }
 
-export function awardDailyPuzzle(progress: GameProgress, dateKey: string, now: Date = new Date()): GameProgress | null {
-  if (progress.onboardingStep < 6 || !isDailyDatePlayable(dateKey, now)) {
+export function awardPuzzleCompletion(progress: GameProgress, puzzleId: string, amount: number): GameProgress | null {
+  if (!puzzleId || !Number.isSafeInteger(amount) || amount < 0) {
+    throw new Error('Puzzle reward is invalid');
+  }
+  const completed = progress.completedPuzzleRewards ?? [];
+  if (completed.includes(puzzleId)) return null;
+  return {
+    ...progress,
+    coins: progress.coins + amount,
+    completedPuzzleRewards: [...completed, puzzleId],
+  };
+}
+
+export function awardDailyPuzzle(
+  progress: GameProgress,
+  dateKey: string,
+  now: Date = new Date(),
+  allowExpiredResume = false,
+): GameProgress | null {
+  const date = parseLocalDateKey(dateKey);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (progress.onboardingStep < 6 || !date || date > today
+    || (!allowExpiredResume && !isDailyDatePlayable(dateKey, now))) {
     throw new Error('Daily puzzle is not available');
   }
   if (progress.completedDailyPuzzles?.includes(dateKey)) return null;

@@ -17,6 +17,8 @@ import { warmNightBackground } from '@/services/nightBackgroundPreparation';
 import { warmChestScenery } from '@/services/chestSceneryPreparation';
 import { scheduleHomeChestSceneryPreparation } from '@/services/homeChestSceneryPreparation';
 import { trackAnalyticsEvent } from '@/services/analytics';
+import { clearPuzzleSession, loadPuzzleSession } from '@/services/puzzleSessionStorage';
+import type { PuzzleSessionLoadResult } from '@/game/puzzleSession';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -28,6 +30,8 @@ export default function HomeScreen() {
   const collectionButtonHeight = buttonHeight * 0.92;
   const { coins, hydrated, onboardingStep, awardCoins } = useGame();
   const coinAd = useRewardedAd('home-coins');
+  const [savedPuzzle, setSavedPuzzle] = useState<PuzzleSessionLoadResult>({ status: 'none' });
+  const [savedPuzzleError, setSavedPuzzleError] = useState<string | null>(null);
   const [privacyOptionsAvailable, setPrivacyOptionsAvailable] = useState(canOpenPrivacyOptions);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bounds, setBounds] = useState<{ w: number; h: number } | null>(null);
@@ -40,6 +44,23 @@ export default function HomeScreen() {
     return scheduleHomeChestSceneryPreparation();
   }, [hydrated]));
   useFocusEffect(useCallback(() => {
+    let active = true;
+    const reloadSavedPuzzle = () => {
+      void loadPuzzleSession().then(result => {
+        if (!active) return;
+        setSavedPuzzle(result);
+      });
+    };
+    reloadSavedPuzzle();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') reloadSavedPuzzle();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []));
+  useFocusEffect(useCallback(() => {
     if (Platform.OS !== 'android') return;
     // Edge-to-edge and safe-area insets are configured by the app. Only set
     // icon contrast here; Android 15 ignores the old color/translucency props.
@@ -49,6 +70,35 @@ export default function HomeScreen() {
     return () => StatusBar.popStackEntry(entry);
   }, []));
   if (!hydrated) return <BrandLoading />;
+  const confirmDiscardSavedPuzzle = () => {
+    const invalid = savedPuzzle.status === 'invalid';
+    const title = invalid ? 'Remove damaged puzzle data?' : 'Abandon the saved puzzle?';
+    const message = invalid
+      ? 'This saved puzzle cannot be restored. Remove it?'
+      : 'Your saved progress will be deleted and cannot be restored.';
+    const discard = async () => {
+      setSavedPuzzleError(null);
+      try {
+        await clearPuzzleSession();
+        setSavedPuzzle({ status: 'none' });
+      } catch {
+        setSavedPuzzleError('The saved puzzle could not be removed.');
+      }
+    };
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`)) void discard();
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: invalid ? 'Keep Data' : 'Keep Puzzle', style: 'cancel' },
+      { text: invalid ? 'Remove Saved Data' : 'Abandon Puzzle', style: 'destructive', onPress: () => { void discard(); } },
+    ]);
+  };
+  const retrySavedPuzzleLoad = () => {
+    void loadPuzzleSession().then(result => {
+      setSavedPuzzle(result);
+    });
+  };
   const play = () => {
     if (onboardingStep < 6) {
       warmNightBackground();
@@ -114,6 +164,30 @@ export default function HomeScreen() {
     <View style={styles.spacer} />
     <View style={styles.actions}>
       <View style={[styles.mainButtons, { gap: onboardingStep >= 6 ? 8 : 12 }]}>
+        {savedPuzzle.status === 'available' && <View style={styles.savedPuzzleActions}>
+          <Pressable onPress={() => { playSound('tap'); router.push({ pathname: '/game', params: { resume: '1' } }); }}
+            accessibilityRole="button" accessibilityLabel="Resume unfinished puzzle" testID="resume-puzzle-button"
+            style={({ pressed }) => [styles.resumePuzzleButton, { opacity: pressed ? 0.82 : 1 }]}>
+            <Text style={styles.resumePuzzleText}>RESUME PUZZLE</Text>
+          </Pressable>
+          <Pressable onPress={confirmDiscardSavedPuzzle} accessibilityRole="button" accessibilityLabel="Abandon saved puzzle" testID="abandon-saved-puzzle-button"
+            style={({ pressed }) => [styles.abandonPuzzleButton, { opacity: pressed ? 0.65 : 1 }]}>
+            <Text style={styles.abandonPuzzleText}>DISCARD</Text>
+          </Pressable>
+        </View>}
+        {savedPuzzle.status === 'invalid' && <View style={styles.savedPuzzleNotice}>
+          <Text style={styles.savedPuzzleNoticeText}>A saved puzzle needs attention.</Text>
+          <Pressable onPress={confirmDiscardSavedPuzzle} accessibilityRole="button" testID="remove-damaged-puzzle-button">
+            <Text style={styles.abandonPuzzleText}>REMOVE SAVED PUZZLE</Text>
+          </Pressable>
+        </View>}
+        {savedPuzzle.status === 'error' && <View style={styles.savedPuzzleNotice}>
+          <Text style={styles.savedPuzzleNoticeText}>Saved puzzle could not be loaded.</Text>
+          <Pressable onPress={retrySavedPuzzleLoad} accessibilityRole="button" testID="retry-saved-puzzle-button">
+            <Text style={styles.abandonPuzzleText}>RETRY</Text>
+          </Pressable>
+        </View>}
+        {savedPuzzleError && <Text style={styles.savedPuzzleError}>{savedPuzzleError}</Text>}
         <Pressable onPress={() => { playSound('tap'); play(); }} accessibilityRole="button" accessibilityLabel="PLAY" testID="play-button" style={({ pressed }) => [styles.imageButton, { opacity: pressed ? 0.86 : 1 }]}>
           <Image source={require('../assets/images/home/play-button.png')} style={{ width: buttonWidth, height: buttonHeight }} resizeMode="contain" />
         </Pressable>
@@ -209,6 +283,14 @@ const styles = StyleSheet.create({
   spacer: { flex: 1 },
   actions: { gap: 12 },
   mainButtons: { alignItems: 'center', gap: 12 },
+  savedPuzzleActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 2 },
+  resumePuzzleButton: { minHeight: 40, minWidth: 166, paddingHorizontal: 18, borderRadius: 14, borderWidth: 1, borderColor: homeColors.tileBorder, backgroundColor: homeColors.tile, alignItems: 'center', justifyContent: 'center' },
+  resumePuzzleText: { color: homeColors.ink, fontFamily: 'Inter_700Bold', fontSize: 12, letterSpacing: 0.5 },
+  abandonPuzzleButton: { minHeight: 40, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
+  abandonPuzzleText: { color: homeColors.softInk, fontFamily: 'Inter_700Bold', fontSize: 10, letterSpacing: 0.35 },
+  savedPuzzleNotice: { alignItems: 'center', gap: 4, paddingVertical: 4 },
+  savedPuzzleNoticeText: { color: homeColors.ink, fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+  savedPuzzleError: { color: '#9B3B2F', fontFamily: 'Inter_600SemiBold', fontSize: 12, textAlign: 'center' },
   imageButton: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   privacyButton: { minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   privacyText: { color: homeColors.softInk, fontFamily: 'Inter_600SemiBold', fontSize: 12 },
